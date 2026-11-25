@@ -6,7 +6,7 @@ import { knopf } from "./knoepfe.js";
  * Form des Inhalts, damit die Seite nicht leer aussieht. Dauert es länger als
  * gewohnt, sagt er das und bietet Neuladen an (#141): Eine hängende Verbindung
  * zu Firestore löst sich oft nur so. Offline nicht: Neuladen brächte nur die
- * Fehlerseite des Browsers; die Abfragen warten ohnehin auf die Verbindung.
+ * Fehlerseite des Browsers.
  */
 const LANGE = 5000;
 
@@ -23,7 +23,7 @@ export default function Skelett({ zeilen = 5, className = "" }) {
   return (
     <div role="status" className={`space-y-2 ${className}`}>
       {lange && !online ? (
-        <p className="text-gray-700">Keine Verbindung zum Internet. Es geht weiter, sobald sie wieder da ist.</p>
+        <p className="text-gray-700">Keine Verbindung zum Internet.</p>
       ) : lange ? (
         <p className="flex flex-wrap items-center gap-2 text-gray-700">
           Dauert länger als gewohnt…
