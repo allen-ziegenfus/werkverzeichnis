@@ -1,11 +1,25 @@
+import { useEffect, useState } from "react";
+import { knopf } from "./knoepfe.js";
+
 /**
  * Platzhalter, solange noch nichts geladen ist (#107): graue Zeilen in etwa der
- * Form des Inhalts, damit die Seite nicht leer aussieht.
+ * Form des Inhalts, damit die Seite nicht leer aussieht. Dauert es länger als
+ * gewohnt, sagt er das und bietet Neuladen an (#141): Eine hängende Verbindung
+ * zu Firestore löst sich oft nur so.
  */
+const LANGE = 5000;
+
 export default function Skelett({ zeilen = 5, className = "" }) {
+  const [lange, setLange] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setLange(true), LANGE); return () => clearTimeout(t); }, []);
   return (
     <div role="status" className={`space-y-2 ${className}`}>
-      <span className="sr-only">Lädt…</span>
+      {lange ? (
+        <p className="flex flex-wrap items-center gap-2 text-gray-700">
+          Dauert länger als gewohnt…
+          <button className={knopf} onClick={() => location.reload()}>Erneut versuchen</button>
+        </p>
+      ) : <span className="sr-only">Lädt…</span>}
       {Array.from({ length: zeilen }, (_, i) => (
         <div key={i} aria-hidden="true"
              className="h-6 rounded bg-gray-200 animate-pulse motion-reduce:animate-none"

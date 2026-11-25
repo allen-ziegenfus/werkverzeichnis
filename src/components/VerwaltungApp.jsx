@@ -7,6 +7,7 @@ import { verlassen } from "./ungespeichert.js";
 import { adresseSetzen, stelle } from "./adresse.js";
 import VerwaltungKopf from "./VerwaltungKopf.jsx";
 import { knopf } from "./knoepfe.js";
+import { gemessen } from "./messen.js";
 
 /**
  * Die Verwaltung als eine Seite (#90): Jede Adresse unter /verwaltung/ lädt
@@ -24,7 +25,7 @@ import { knopf } from "./knoepfe.js";
 const PAUSE_VOR_ZWEITEM_VERSUCH = 1000;
 const nachladen = (bereich, laden) => lazy(async () => {
   const melden = (e, was) => console.warn(`Bereich ${bereich} nicht geladen (${new Date().toISOString()}), ${was}:`, e);
-  try { return await laden(); } catch (e) { melden(e, "noch ein Versuch"); }
+  try { return await gemessen(`Bereich ${bereich} geladen`, laden); } catch (e) { melden(e, "noch ein Versuch"); }
   await new Promise(r => setTimeout(r, PAUSE_VOR_ZWEITEM_VERSUCH));
   try { return await laden(); } catch (e) {
     let zuletzt = 0;
