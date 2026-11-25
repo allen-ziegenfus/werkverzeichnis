@@ -22,12 +22,14 @@ export const client = new QueryClient({
 });
 
 // Jede Abfrage mit ihrer Dauer in die Konsole (#141), auch die im Hintergrund.
+// Bis sie fertig ist (idle) zählt auch die Zeit, in der sie offline wartet (paused).
 const gestartet = new Map();
 client.getQueryCache().subscribe(({ type, query: q }) => {
+  if (type === "removed") { gestartet.delete(q.queryHash); return; }
   if (type !== "updated") return;
   const { fetchStatus, status } = q.state;
   if (fetchStatus === "fetching" && !gestartet.has(q.queryHash)) gestartet.set(q.queryHash, performance.now());
-  else if (fetchStatus !== "fetching" && gestartet.has(q.queryHash)) {
+  else if (fetchStatus === "idle" && gestartet.has(q.queryHash)) {
     zeit(`Abfrage ${JSON.stringify(q.queryKey)}${status === "error" ? " gescheitert" : ""}`, gestartet.get(q.queryHash));
     gestartet.delete(q.queryHash);
   }

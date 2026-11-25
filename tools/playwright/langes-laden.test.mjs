@@ -20,7 +20,23 @@ test("Hängt die Rollenprüfung: nach 5 s Hinweis und „Erneut versuchen“ lä
   await expect(page.getByText("Dauert länger als gewohnt")).toBeVisible({ timeout: 10_000 });
   await page.getByRole("button", { name: "Erneut versuchen" }).click();
   await expect.poll(() => geladen).toBe(2);
-  await expect(page.getByText("Dauert länger als gewohnt")).toHaveCount(0);
+});
+
+// Offline nur im Browser vorgetäuscht: context.setOffline trennt auch Vites
+// Dev-Client vom Server, und der lädt die Seite dann selbst neu.
+const verbindung = (page, an) => page.evaluate(an => {
+  Object.defineProperty(navigator, "onLine", { configurable: true, get: () => an });
+  dispatchEvent(new Event(an ? "online" : "offline"));
+}, an);
+
+test("Offline: kein Neuladen anbieten, sondern auf die Verbindung warten", async ({ page, verwaltung }) => {
+  await verwaltung("/verwaltung/werkgruppen/", { schalter: { __kuenstlerVerzoegern: 60_000 } });
+  await expect(page.getByRole("status")).toBeVisible();
+  await verbindung(page, false);
+  await expect(page.getByText("Keine Verbindung zum Internet")).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByRole("button", { name: "Erneut versuchen" })).toHaveCount(0);
+  await verbindung(page, true);
+  await expect(page.getByRole("button", { name: "Erneut versuchen" })).toBeVisible();
 });
 
 // Ohne Prüfung auf „kein Hinweis“: Auf einem ausgelasteten Rechner dauert auch normales Laden im Dev-Server mal über 5 s.

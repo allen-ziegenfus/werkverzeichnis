@@ -7,7 +7,7 @@ import { verlassen } from "./ungespeichert.js";
 import { adresseSetzen, stelle } from "./adresse.js";
 import VerwaltungKopf from "./VerwaltungKopf.jsx";
 import { knopf } from "./knoepfe.js";
-import { gemessen } from "./messen.js";
+import { zeit } from "./messen.js";
 
 /**
  * Die Verwaltung als eine Seite (#90): Jede Adresse unter /verwaltung/ lädt
@@ -25,9 +25,11 @@ import { gemessen } from "./messen.js";
 const PAUSE_VOR_ZWEITEM_VERSUCH = 1000;
 const nachladen = (bereich, laden) => lazy(async () => {
   const melden = (e, was) => console.warn(`Bereich ${bereich} nicht geladen (${new Date().toISOString()}), ${was}:`, e);
-  try { return await gemessen(`Bereich ${bereich} geladen`, laden); } catch (e) { melden(e, "noch ein Versuch"); }
+  const start = performance.now();
+  const geladen = async () => { const m = await laden(); zeit(`Bereich ${bereich} geladen`, start); return m; };
+  try { return await geladen(); } catch (e) { melden(e, "noch ein Versuch"); }
   await new Promise(r => setTimeout(r, PAUSE_VOR_ZWEITEM_VERSUCH));
-  try { return await laden(); } catch (e) {
+  try { return await geladen(); } catch (e) {
     let zuletzt = 0;
     try { zuletzt = Number(sessionStorage.getItem("verwaltung-neu-geladen")) || 0; } catch { melden(e, "aufgegeben"); throw e; }
     if (Date.now() - zuletzt < 30_000) { melden(e, "aufgegeben, schon neu geladen"); throw e; }
