@@ -5,6 +5,7 @@ import { darf } from "../werkverzeichnis/permissions.js";
 import { auth, kuenstler } from "./firebaseClient.js";
 import Skelett from "./Skelett.jsx";
 import { knopf } from "./knoepfe.js";
+import { gemessen, zeit } from "./messen.js";
 
 /**
  * Wer angemeldet ist und was er bei der Künstler:in dieser Website darf.
@@ -24,6 +25,7 @@ export function useZugang() {
   const [versuch, setVersuch] = useState(0);
 
   useEffect(() => onAuthStateChanged(auth, n => {
+    if (bekannt.nutzer === undefined) zeit(`Anmeldung bekannt (${n ? "angemeldet" : "nicht angemeldet"})`);
     if (n?.uid !== bekannt.nutzer?.uid) bekannt.wer = undefined;
     bekannt.nutzer = n;
     setNutzer(n);
@@ -38,7 +40,7 @@ export function useZugang() {
     setFehler(undefined);
     if (!nutzer) return;
     let aktuell = true;
-    (async () => {
+    gemessen("Rollenprüfung", async () => {
       const superAdmin = (await nutzer.getIdTokenResult()).claims.superAdmin === true;
       let rolle;
       try {
@@ -50,7 +52,7 @@ export function useZugang() {
       const ergebnis = superAdmin || rolle ? { superAdmin, rolle } : null;
       if (nutzer === bekannt.nutzer) bekannt.wer = ergebnis;
       if (aktuell) setWer(ergebnis);
-    })().catch(e => { if (aktuell) setFehler(e.message); });
+    }).catch(e => { if (aktuell) setFehler(e.message); });
     return () => { aktuell = false; };
   }, [nutzer, versuch]);
 

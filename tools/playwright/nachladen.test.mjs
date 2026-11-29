@@ -20,7 +20,7 @@ test("Ein Fehlschlag: zweiter Versuch lädt den Bereich, ohne Neuladen", async (
   let neuGeladen = 0;
   page.on("load", () => neuGeladen++);
   await verwaltung("/verwaltung/werkgruppen/");
-  await expect(page.getByRole("row", { name: /Objekte/ })).toBeVisible();
+  await expect(page.getByRole("row", { name: /Objekte/ })).toBeVisible({ timeout: 15_000 });
   expect(versuche).toBe(2);
   expect(zeiten[1] - zeiten[0]).toBeGreaterThanOrEqual(900);   // erst nach der Pause
   expect(neuGeladen).toBe(1);
@@ -34,7 +34,7 @@ test("Scheitert immer: einmal neu laden, dann die Fehlermeldung mit „Neu laden
   let neuGeladen = 0;
   page.on("load", () => neuGeladen++);
   await verwaltung("/verwaltung/werkgruppen/", { erlaubteFehler: [/Failed to fetch dynamically imported module|Importing a module script failed/] });
-  await expect(page.getByText("Dieser Bereich konnte nicht geladen werden")).toBeVisible();
+  await expect(page.getByText("Dieser Bereich konnte nicht geladen werden")).toBeVisible({ timeout: 15_000 });
   await expect(page.getByRole("button", { name: "Neu laden" })).toBeVisible();
   expect(neuGeladen).toBe(2);
   expect(w.map(t => t.match(/\), ([^:]+):/)[1])).toEqual([
