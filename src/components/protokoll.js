@@ -28,31 +28,47 @@ export function fehlersucheSetzen(an) {
 export function bereinigen(text) {
   return text
     .replace(/(Bearer)(\s|%20|\+)+[\w.~+/=%-]+/gi, "$1 ‹token›")
-    .replace(/eyJ[\w-]+\.[\w-]+\.[\w-]*/g, "‹token›")
+    .replace(/eyJ[\w-]+(?:\.[\w-]*){0,2}/g, "‹token›")   // auch angeschnitten
     .replace(/ya29\.[\w.-]+/g, "‹token›")
     .replace(/AIza[\w-]{30,}/g, "‹schlüssel›")
-    .replace(/([?&](?:X-Goog-[\w-]+|access_token|id_token|token|key|signature|Signature|Expires)=)[^&\s"'\\]+/g, "$1‹…›")
+    // Parameter signierter URLs, auch als \u0026/\u003d in rohem JSON.
+    .replace(/((?:[?&]|\\u0026)(?:X-Goog-[\w-]+|access_token|id_token|token|key|signature|Signature|Expires)(?:=|\\u003d))[^&\s"'\\]+/g, "$1‹…›")
+    .replace(/\b[0-9a-f]{64,}\b/g, "‹…›")   // lange Hex-Folgen: Signaturen
     .replace(/([\w.%+-])[\w.%+-]*(?:@|%40)([\w-]+(?:\.[\w-]+)+)/g, "$1…@$2");
 }
 
 const eintraege = [];
 const hoerer = new Set();
 let nummer = 0;
+// Wächst bei jeder Änderung, auch wenn der Ring voll ist oder geleert wird: der Schnappschuss für React.
+let stand = 0;
 
+const fehlerText = e => `${e.name}: ${e.message}${e.code ? ` (${e.code})` : ""}${e.stack ? `\n${e.stack}` : ""}`;
 function alsText(x) {
   if (typeof x === "string") return x;
-  if (x instanceof Error) return `${x.name}: ${x.message}${x.code ? ` (${x.code})` : ""}`;
+  if (x instanceof Error) return fehlerText(x);
   try {
-    return JSON.stringify(x, (_, v) => typeof v === "bigint" ? String(v) : v) ?? String(x);
+    return JSON.stringify(x, (_, v) => typeof v === "bigint" ? String(v) : v instanceof Error ? fehlerText(v) : v) ?? String(x);
   } catch { return String(x); }
 }
 
+// Gebündelt benachrichtigen: Das SDK schreibt im Debug-Modus viele Zeilen
+// hintereinander, und ein console.* mitten im Rendern soll kein Update auslösen.
+let geplant = false;
+function melden() {
+  stand++;
+  if (geplant) return;
+  geplant = true;
+  queueMicrotask(() => { geplant = false; for (const h of hoerer) h(); });
+}
+
 function eintragen(art, teile) {
-  let text = bereinigen(teile.map(alsText).join(" "));
+  // Erst grob kürzen (große Antworten), dann bereinigen, dann genau: So bleibt kein angeschnittenes Geheimnis.
+  let text = bereinigen(teile.map(alsText).join(" ").slice(0, 2 * LAENGE));
   if (text.length > LAENGE) text = text.slice(0, LAENGE) + " …";
   eintraege.push({ nr: ++nummer, zeit: new Date().toISOString(), art, text });
   if (eintraege.length > HOECHSTENS) eintraege.splice(0, eintraege.length - HOECHSTENS);
-  for (const h of hoerer) h();
+  melden();
 }
 
 /** Ein eigenes Ereignis, z. B. protokoll("speichern", "works/x", { lastChange }). */
@@ -71,8 +87,9 @@ export function snapshot(snap) {
 }
 
 export const protokollEintraege = () => eintraege;
+export const protokollStand = () => stand;
 export const protokollAbonnieren = h => { hoerer.add(h); return () => hoerer.delete(h); };
-export function protokollLeeren() { eintraege.length = 0; for (const h of hoerer) h(); }
+export function protokollLeeren() { eintraege.length = 0; melden(); }
 export const protokollText = () => [
   `Fehlersuche ${new Date().toISOString()} · ${location.pathname}${location.search} · ${navigator.userAgent}`,
   ...eintraege.map(e => `${e.zeit} ${e.art} ${e.text}`),

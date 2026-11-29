@@ -25,7 +25,7 @@ export default function Speicherleiste({ speichern, kannSpeichern, speichert, be
     ziel?.focus({ preventScroll: true });
   }
   return (
-    <div ref={setLeiste} className="sticky bottom-0 z-20 -mx-4 px-4 py-2 bg-white border-t shadow-[0_-2px_6px_rgba(0,0,0,0.08)]
+    <div ref={setLeiste} className="sticky bottom-[var(--fehlersuche,0px)] z-20 -mx-4 px-4 py-2 bg-white border-t shadow-[0_-2px_6px_rgba(0,0,0,0.08)]
                     flex flex-wrap gap-x-3 gap-y-1 items-center">
       <p role="status" className="flex-1 min-w-0 text-sm">
         {probleme > 0 && (

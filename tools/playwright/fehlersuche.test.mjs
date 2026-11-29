@@ -13,6 +13,8 @@ test("Ausgeschaltet: nur der Link, kein Protokoll, SDK nicht im Debug-Modus", as
   await expect(page.getByRole("button", { name: "Fehlersuche einschalten" })).toBeVisible();
   await expect(leiste(page)).toHaveCount(0);
   expect(await page.evaluate(() => window.__logLevel)).toBeUndefined();
+  // Kein Mehraufwand: Die Konsole ist die des Browsers.
+  expect(await page.evaluate(() => ["debug", "log", "info", "warn", "error"].every(s => /\[native code\]/.test(String(console[s]))))).toBe(true);
 });
 
 test("Einschalten, Speichern steht im Protokoll, kopieren, leeren, ausschalten", async ({ page, context, verwaltung }) => {
@@ -29,12 +31,14 @@ test("Einschalten, Speichern steht im Protokoll, kopieren, leeren, ausschalten",
   await leiste(page).getByRole("button", { name: "Anzeigen" }).click();
   await expect(leiste(page).locator("pre")).toContainText("gespeichert artists/k/works/ob1");
 
+  await page.evaluate(() => console.log("Mail an testperson@example.org"));
   await leiste(page).getByRole("button", { name: "Protokoll kopieren" }).click();
   await expect(leiste(page).getByText("Kopiert.")).toBeVisible();
   const text = await page.evaluate(() => navigator.clipboard.readText());
   expect(text).toMatch(/^Fehlersuche \d{4}-/);
   expect(text).toMatch(/speichern artists\/k\/works\/ob1 \{"lastChange":/);
   expect(text).toMatch(/Zeit: Bereich \/verwaltung\/werke\/ geladen/);   // die Konsole kommt mit
+  expect(text).toContain("Mail an t…@example.org");
   expect(text).not.toContain("testperson@example.org");
 
   await leiste(page).getByRole("button", { name: "Leeren" }).click();
@@ -63,4 +67,27 @@ test("Bereinigt: E-Mail gekürzt, Tokens, Schlüssel und Signaturen ersetzt", as
   expect(ergebnis).not.toMatch(/horst\.kutscher|horst%40/);
   expect(ergebnis).not.toMatch(/eyJ|ya29|AIzaSy|abc123|sa%40p/);
   expect(ergebnis).toContain("X-Goog-Signature=‹…›&x=1");
+});
+
+test("Voller Ring: 2000 Einträge, die Anzeige läuft weiter; unbehandelte Fehler stehen drin", async ({ page, verwaltung }) => {
+  await verwaltung("/verwaltung/", { erlaubteFehler: [/absichtlich/] });
+  await page.getByRole("button", { name: "Fehlersuche einschalten" }).click();
+  await leiste(page).getByRole("button", { name: "Anzeigen" }).click();
+  await page.evaluate(() => { for (let i = 0; i < 2100; i++) console.debug(`zeile ${i}`); });
+  await expect(leiste(page)).toContainText("2000 Einträge");
+  await expect(leiste(page).locator("pre")).toContainText("zeile 2099");
+  await page.evaluate(() => console.debug("danach"));
+  await expect(leiste(page).locator("pre")).toContainText("danach");   // läuft auch bei vollem Ring weiter
+  await page.evaluate(() => { Promise.reject(new Error("absichtlich")); });
+  await expect(leiste(page).locator("pre")).toContainText("unbehandelt: Error: absichtlich");
+});
+
+test("Die Speicherleiste steht über der Fehlersuche, nicht darunter", async ({ page, verwaltung }) => {
+  await page.setViewportSize({ width: 1200, height: 500 });
+  await page.addInitScript(() => localStorage.setItem("fehlersuche", "1"));
+  await verwaltung("/verwaltung/einstellungen/");
+  const knopf = page.getByRole("button", { name: "Speichern" }).last();
+  await expect(knopf).toBeInViewport();
+  const [k, l] = await Promise.all([knopf.boundingBox(), leiste(page).boundingBox()]);
+  expect(k.y + k.height).toBeLessThanOrEqual(l.y + 1);
 });
