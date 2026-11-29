@@ -1,5 +1,6 @@
 import { deleteField, doc, FieldPath, runTransaction, serverTimestamp } from "firebase/firestore";
 import { db } from "./firebaseClient.js";
+import { protokoll } from "./protokoll.js";
 
 /**
  * Feldweise speichern (#126), für Einstellungen und Personen: Geschrieben wird
@@ -53,6 +54,7 @@ export async function feldweiseSpeichern({ ref, stand, mein, lesen, pfad = k => 
     return { jetzt, konflikte, fremd };
   });
   const { jetzt, konflikte, fremd } = ergebnis;
+  protokoll("speichern", ref.path, { felder: geaendert, konflikte, fremd });
   const formular = { ...jetzt };
   for (const k of geaendert) { if (w(mein[k]) === null) delete formular[k]; else formular[k] = mein[k]; }
   return { stand: konflikte.length ? jetzt : formular, formular, konflikte, fremd };

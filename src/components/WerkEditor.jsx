@@ -20,6 +20,7 @@ import { ANNEHMEN, ablehnen, hochladen } from "./hochladen.js";
 import Zugang from "./Zugang.jsx";
 import Feldfehler, { fehlerAttribute, fehlerRand } from "./Feldfehler.jsx";
 import { hauptknopf, knopf } from "./knoepfe.js";
+import { protokoll, snapshot } from "./protokoll.js";
 
 
 /**
@@ -261,6 +262,7 @@ function WerkEditor({ nutzer }) {
     const ref = doc(kuenstler, "works", werk.id);
     const eintrag = doc(collection(kuenstler, "history"));
     abgleich.eigene.current.add(eintrag.id);
+    protokoll("speichern", ref.path, { lastChange: eintrag.id, pruefen, updatedAt: werk.data.updatedAt?.toDate?.().toISOString() });
     try {
       await runTransaction(db, async (tx) => {
         // Eine echte Konfliktprüfung ohne Sperre: Die Transaktion wiederholt sich
@@ -286,12 +288,14 @@ function WerkEditor({ nutzer }) {
       });
       // Vom Server, mit Lite: Mit dem Listener in useAbgleich käme sonst der Stand vor dieser Transaktion (#270, #287).
       const frisch = await vomServer(ref).catch(() => getDoc(ref));
+      protokoll("gespeichert", ref.path, "vom Server:", snapshot(frisch));
       const w = { id: werk.id, data: frisch.data() };
       client.setQueryData(SCHLUESSEL.werke(gruppe), ws => ws?.map(x => x.id === w.id ? w : x));
       await oeffnen(w);
       setHinweis(meldung); abgleich.gespeichert();
       return true;
     } catch (e) {
+      protokoll("speichern gescheitert", ref.path, e);
       if (e.code === "konflikt") await abgleich.nachKonflikt({ ruecknahme: !!extra.rueckgaengig }).catch(e => setFehler(e.message));
       else setFehler(e.code === "permission-denied" ? "Von den Regeln abgelehnt." : e.message);
       return false;

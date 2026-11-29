@@ -6,6 +6,7 @@ import Skelett from "./Skelett.jsx";
 import { verlassen } from "./ungespeichert.js";
 import { adresseSetzen, stelle } from "./adresse.js";
 import VerwaltungKopf from "./VerwaltungKopf.jsx";
+import Fehlersuche from "./Fehlersuche.jsx";
 import { knopf } from "./knoepfe.js";
 import { zeit } from "./messen.js";
 
@@ -125,6 +126,7 @@ export default function VerwaltungApp({ kuenstlerName }) {
           </Suspense>
         </Fehlergrenze>
       </main>
+      <Fehlersuche />
     </QueryClientProvider>
   );
 }

@@ -6,6 +6,7 @@ import { ENTWURF } from "./ungespeichert.js";
 import { Unterschied } from "./VerlaufListe.jsx";
 import { wann } from "./zeit.js";
 import { knopfKlein as knopf } from "./knoepfe.js";
+import { protokoll, snapshot } from "./protokoll.js";
 
 /**
  * Abgleich eines Formulars mit dem gespeicherten Stand (#203), für Seiten und
@@ -114,6 +115,7 @@ export function useAbgleich({ art, id, ref, ich, felder, gleich, name = f => f, 
     if (!aktiv) return;
     let gueltig = true, letzte = 0;
     const abmelden = onSnapshot(ref, snap => {
+      protokoll("listener", ref.path, snapshot(snap));
       const { stand, geaendert: eigenes, konflikte, uebernehmen, wer } = aktuell.current;
       // Offene Konflikte zählen als eigene Änderung: Sie werden neu abgeglichen, nicht überschrieben.
       const geaendert = eigenes || konflikte.length > 0;

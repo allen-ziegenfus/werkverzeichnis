@@ -12,6 +12,7 @@ export class FieldPath { constructor(...t) { this.t = t; } }
 export const deleteField = () => ({ __loeschen: true });
 export const serverTimestamp = () => ts();
 export const initializeFirestore = () => ({});
+export const setLogLevel = s => { window.__logLevel = s; };
 export const getFirestore = () => ({});
 const pfad = (p, s) => ((p && p.pfad ? p.pfad + "/" : "") + s.join("/")).replace(/^artists\/[^/]*/, "artists/k");
 export function doc(p, ...s) {
