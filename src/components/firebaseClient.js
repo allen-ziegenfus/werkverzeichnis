@@ -1,7 +1,8 @@
 import { initializeApp } from "firebase/app";
 import { getAuth, onAuthStateChanged } from "firebase/auth";
-import { doc, initializeFirestore } from "firebase/firestore";
+import { doc, initializeFirestore, setLogLevel } from "firebase/firestore";
 import { entwuerfeLoeschen } from "./ungespeichert.js";
+import { fehlersucheAn } from "./protokoll.js";
 
 /**
  * Die Firebase-App der Verwaltung und des Editors. Projekt, Schlüssel und
@@ -19,6 +20,8 @@ export const auth = getAuth(app);
 // Verwaltung wartete dann zehn Sekunden und länger auf ihre Daten (#121).
 export const DATENBANK = "werkverzeichnis";
 export const db = initializeFirestore(app, { experimentalForceLongPolling: true }, DATENBANK);
+// Fehlersuche (#288): das ausführliche Protokoll des SDK, über die Konsole ins Protokoll.
+if (fehlersucheAn) setLogLevel("debug");
 export const KUENSTLER = import.meta.env.PUBLIC_KUENSTLER;
 export const kuenstler = doc(db, "artists", KUENSTLER);
 

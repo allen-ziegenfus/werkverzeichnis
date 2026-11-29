@@ -2,6 +2,7 @@
 const kopie = x => JSON.parse(JSON.stringify(x, (k, v) => v && v.toMillis ? { __ms: v.toMillis() } : v),
   (k, v) => v && typeof v === "object" && "__ms" in v ? { toDate: () => new Date(v.__ms), toMillis: () => v.__ms, seconds: v.__ms / 1000 } : v);
 export const getFirestore = () => ({});
+export const setLogLevel = s => { window.__logLevelLite = s; };
 // Wie das volle SDK: relativ zu einem Dokument (doc(kuenstler, "pfade", id)) oder ein ganzer Pfad.
 export function doc(p, ...s) {
   const x = ((p?.pfad ? p.pfad + "/" : "") + s.join("/")).replace(/^artists\/[^/]*/, "artists/k");

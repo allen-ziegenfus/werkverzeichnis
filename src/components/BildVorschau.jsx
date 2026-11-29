@@ -6,6 +6,7 @@ import "yet-another-react-lightbox/styles.css";
 import { kuenstler, KUENSTLER } from "./firebaseClient.js";
 import { frischLesen } from "./firestoreLite.js";
 import { knopfKlein } from "./knoepfe.js";
+import { protokoll, snapshot } from "./protokoll.js";
 
 /**
  * Vorschau der Bilder in der Verwaltung (#259, #270). Die Bildfunktion
@@ -45,6 +46,7 @@ function useMediumLive(pfad) {
   useEffect(() => {
     let gefunden = false, aus = false, takt;
     const ab = onSnapshot(pfadDok(pfad), d => {
+      protokoll("bildvorschau", "pfade", pfad, "listener:", snapshot(d));
       if (d.exists()) { gefunden = true; setId(d.get("medium")); }
       else setMedium(m => m?.id ? m : null);
     }, e => setMedium({ lesefehler: e.message }));
@@ -52,7 +54,8 @@ function useMediumLive(pfad) {
     const start = Date.now();
     const nachsehen = async () => {
       if (aus || gefunden || Date.now() - start > HOECHSTENS) return;
-      const d = await frischLesen("pfade", pfadSchluessel(pfad)).catch(() => null);
+      const d = await frischLesen("pfade", pfadSchluessel(pfad)).catch(e => { protokoll("bildvorschau", "pfade", pfad, "nachsehen gescheitert:", e); return null; });
+      protokoll("bildvorschau", "pfade", pfad, "nachgesehen:", d ? snapshot(d) : null);
       if (aus) return;
       if (d?.exists()) { gefunden = true; setId(d.get("medium")); }
       else takt = setTimeout(nachsehen, NACHSEHEN);
@@ -63,7 +66,7 @@ function useMediumLive(pfad) {
   useEffect(() => {
     if (!id) return;
     const ref = doc(kuenstler, "medien", id);
-    const zeigen = d => d.exists() && setMedium({ id, ...d.data() });
+    const zeigen = d => { protokoll("bildvorschau", "medien", id, snapshot(d)); return d.exists() && setMedium({ id, ...d.data() }); };
     // Einmal vom Server, falls der Listener auch hier hinterherhinkt (#274).
     let aus = false;
     frischLesen("medien", id).then(d => aus || zeigen(d), () => {});

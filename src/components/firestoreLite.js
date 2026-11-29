@@ -1,5 +1,6 @@
-import { doc, getDoc, getFirestore } from "firebase/firestore/lite";
+import { doc, getDoc, getFirestore, setLogLevel } from "firebase/firestore/lite";
 import { app, DATENBANK, KUENSTLER } from "./firebaseClient.js";
+import { fehlersucheAn } from "./protokoll.js";
 
 /**
  * Firestore Lite liest per REST, am Listen-Stream vorbei. Im vollen SDK liest
@@ -12,6 +13,7 @@ import { app, DATENBANK, KUENSTLER } from "./firebaseClient.js";
  * volle SDK nicht schreibt. Heute geht nur updatedAt zurück, und nur zum
  * Vergleichen (toMillis); ein Feld dieser Art dürfte nicht ins volle SDK zurück.
  */
+if (fehlersucheAn) setLogLevel("debug");   // Fehlersuche (#288)
 const lite = getFirestore(app, DATENBANK);
 const kuenstler = doc(lite, "artists", KUENSTLER);
 
