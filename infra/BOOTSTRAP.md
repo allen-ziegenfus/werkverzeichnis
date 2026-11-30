@@ -52,7 +52,7 @@ infra/bootstrap.sh infra $INFRA_PROJECT <rechnungskonto-id>
 
 In einem **neuen** Infra-Projekt zuerst die Zentrale einrichten (§6): Der Build
 jeder Seite zieht sein Image aus einem Repository, das die Zentrale anlegt
-(#129); ohne es scheitert das Anwenden der Seite.
+(#129); ohne es scheitert das Anwenden der Seite, ohne das Image ihr Build.
 
 Kurz und mit Anleitung neben dem Terminal:
 [![In Cloud Shell öffnen](https://www.gstatic.com/cloudssh/images/open-btn.svg)](https://shell.cloud.google.com/cloudshell/editor?cloudshell_git_repo=https://github.com/allen-ziegenfus/werkverzeichnis&cloudshell_git_branch=main&cloudshell_tutorial=infra/NEUE-SEITE.md)
@@ -209,6 +209,9 @@ Dann Terraform und die App:
 infra/apply.sh preview zentrale
 infra/apply.sh apply zentrale                  # gibt die Adresse aus
 gcloud builds triggers run zentrale-main --region=europe-west3 --branch=main --project=$INFRA_PROJECT
+# Das Build-Image der Seiten (#129) einmal bauen; danach baut es der Trigger,
+# wenn sich die Abhängigkeiten ändern. Ohne es scheitert jeder Build einer Seite.
+gcloud builds triggers run seite-image-main --region=europe-west3 --branch=main --project=$INFRA_PROJECT
 ```
 
 Von Hand geht es weiterhin mit `infra/zentrale/deploy.sh`.

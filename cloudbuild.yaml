@@ -2,8 +2,9 @@
 #
 # Gestartet vom Cloud-Build-Trigger der Seite (infra/gcp): bei einem Push auf
 # ihren Branch und wenn jemand in der Verwaltungsseite auf Veröffentlichen
-# drückt (gcf/publish.js). Der Trigger setzt alle Substitutionen unten; die Titel
-# kommen aus dem Firestore-Dokument der Künstler:in. Läuft als
+# drückt (gcf/publish.js). Der Trigger setzt die Substitutionen unten
+# (_BUILD_IMAGE hat einen Default); die Titel kommen aus dem Firestore-Dokument
+# der Künstler:in. Läuft als
 # werkverzeichnis-build@, das Firestore liest; das Cloudflare-Token kommt aus
 # dem Secret Manager.
 options:
