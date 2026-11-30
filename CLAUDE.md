@@ -1,6 +1,6 @@
 # Arbeitsregeln
 
-Werkverzeichnis für Künstler:innen: statische Website (Astro 2, React, Tailwind 3)
+Werkverzeichnis für Künstler:innen: statische Website (Astro 7, React, Tailwind 3 über PostCSS)
 mit einer Verwaltung unter `/verwaltung/`. Daten in Firestore; Veröffentlichen
 baut in Cloud Build und deployt zu Cloudflare Pages. Überblick: `README.md`,
 Infrastruktur: `infra/BOOTSTRAP.md`, Regeln fürs Review: `.macroscope/correctness/`.
