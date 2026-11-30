@@ -19,5 +19,10 @@ const BILDER_VON = process.env.BILDER_VON;
 export default defineConfig({
   integrations: [tailwind(), react(), sitemap({ filter: (page) => !page.includes("/verwaltung/") })],
   site: process.env.SITE,
-  vite: BILDER_VON ? { server: { proxy: { "/bilder/": { target: BILDER_VON, changeOrigin: true } } } } : {},
+  vite: {
+    // Im Build-Image (#129) ist node_modules ein Link; ohne das löst Vite Pfade
+    // dorthin auf, und PostCSS verarbeitet Astro-Komponenten aus node_modules nicht.
+    resolve: { preserveSymlinks: true },
+    ...(BILDER_VON ? { server: { proxy: { "/bilder/": { target: BILDER_VON, changeOrigin: true } } } } : {}),
+  },
 });

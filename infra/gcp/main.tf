@@ -367,6 +367,8 @@ resource "google_cloudbuild_trigger" "seite" {
     # Für firebaseClient.js; öffentlich, eingeschränkt auf die Adressen der Seite (#43, #109).
     _FIREBASE_API_KEY = var.web_schluessel == null ? "" : google_apikeys_key.web[0].key_string
     _BUCKET           = local.bucket # für den Build (#137)
+    # Node mit vorinstallierten node_modules (#129, infra/zentrale/seite-image.tf).
+    _BUILD_IMAGE = "${var.region}-docker.pkg.dev/${var.infra_projekt}/werkverzeichnis/seite:main"
   }
 }
 
