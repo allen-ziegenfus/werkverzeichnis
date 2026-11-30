@@ -16,7 +16,31 @@ import { gemessen, zeit } from "./messen.js";
  */
 // Die letzte Prüfung gilt weiter, solange die Seite nicht neu lädt: Ein Wechsel
 // des Bereichs in der Verwaltung (#90) zeigt so nicht jedes Mal erst „…“.
-const bekannt = { nutzer: undefined, wer: undefined };
+const bekannt = { nutzer: undefined, wer: undefined, pruefung: undefined };
+
+// Kopf, Werkzeugleiste und Zugang rufen useZugang() gleichzeitig auf (#390): Die
+// laufende Prüfung je Nutzer wird geteilt, damit das Dokument nur einmal gelesen
+// wird. Scheitert sie, wird sie vergessen; erneut() startet ohnehin neu.
+function pruefen(nutzer) {
+  if (bekannt.pruefung?.nutzer === nutzer) return bekannt.pruefung.ergebnis;
+  const ergebnis = gemessen("Rollenprüfung", async () => {
+    const superAdmin = (await nutzer.getIdTokenResult()).claims.superAdmin === true;
+    let rolle;
+    try {
+      rolle = (await getDoc(kuenstler)).get("roles")?.[nutzer.email];
+    } catch (e) {
+      // Ohne Rolle darf man das Dokument nicht lesen; alles andere ist ein Fehler.
+      if (e.code !== "permission-denied") throw e;
+    }
+    const wer = superAdmin || rolle ? { superAdmin, rolle } : null;
+    if (nutzer === bekannt.nutzer) bekannt.wer = wer;
+    return wer;
+  });
+  const pruefung = { nutzer, ergebnis };
+  bekannt.pruefung = pruefung;
+  ergebnis.catch(() => { if (bekannt.pruefung === pruefung) bekannt.pruefung = undefined; });
+  return ergebnis;
+}
 
 export function useZugang() {
   const [nutzer, setNutzer] = useState(bekannt.nutzer);
@@ -39,20 +63,11 @@ export function useZugang() {
     setWer(undefined);
     setFehler(undefined);
     if (!nutzer) return;
+    if (versuch > 0) bekannt.pruefung = undefined;
     let aktuell = true;
-    gemessen("Rollenprüfung", async () => {
-      const superAdmin = (await nutzer.getIdTokenResult()).claims.superAdmin === true;
-      let rolle;
-      try {
-        rolle = (await getDoc(kuenstler)).get("roles")?.[nutzer.email];
-      } catch (e) {
-        // Ohne Rolle darf man das Dokument nicht lesen; alles andere ist ein Fehler.
-        if (e.code !== "permission-denied") throw e;
-      }
-      const ergebnis = superAdmin || rolle ? { superAdmin, rolle } : null;
-      if (nutzer === bekannt.nutzer) bekannt.wer = ergebnis;
-      if (aktuell) setWer(ergebnis);
-    }).catch(e => { if (aktuell) setFehler(e.message); });
+    pruefen(nutzer).then(
+      ergebnis => { if (aktuell) setWer(ergebnis); },
+      e => { if (aktuell) setFehler(e.message); });
     return () => { aktuell = false; };
   }, [nutzer, versuch]);
 

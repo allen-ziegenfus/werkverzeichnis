@@ -50,3 +50,11 @@ test("Normales Laden: Zeiten in der Konsole", async ({ page, verwaltung }) => {
   expect(text).toMatch(/Zeit: Rollenprüfung \d+ ms/);
   expect(text).toMatch(/Zeit: Bereich \/verwaltung\/werkgruppen\/ geladen \d+ ms/);
 });
+
+// Kopf und Inhalt fragen gleichzeitig nach der Rolle (#390); verzögert, damit sich beide Prüfungen überschneiden.
+test("Rollenprüfung nur einmal, auch wenn sie dauert", async ({ page, verwaltung }) => {
+  const z = zeiten(page);
+  await verwaltung("/verwaltung/werkgruppen/", { schalter: { __kuenstlerVerzoegern: 500 } });
+  await expect(page.getByRole("row", { name: /Objekte/ })).toBeVisible({ timeout: 15_000 });
+  expect(z.filter(t => t.startsWith("Zeit: Rollenprüfung "))).toHaveLength(1);
+});
