@@ -85,7 +85,7 @@ function Werkgruppen({ kuenstlerId, ich, bearbeitbar }) {
   }
 
   // Titelbild setzen: Die Webversionen entstehen erst nach dem Hochladen (17–45 s);
-  // ein Veröffentlichen davor scheitert (build_data.ts: „web versions … not made yet“, STRICT).
+  // ein Veröffentlichen davor scheitert (build_data.ts: „not processed yet“, STRICT).
   async function titelbildSetzen(g, pfad) {
     if (!await aendern(g, { cover: pfad })) { setNichtGesetzt({ g, pfad }); return; }
     setNichtGesetzt(undefined);

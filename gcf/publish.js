@@ -134,12 +134,14 @@ function lesezeit(build) {
 
 /**
  * Ob sich seit `t` etwas geändert hat, das der Build liest (catalog.ts): Werke
- * (Verlauf), Seiten (Verlauf, auch gelöschte), Werkgruppen, Bildeinträge, die
- * Einstellungen der Künstler:in. Dieselben Zeitstempel wie die Tafel in
- * Veroeffentlichen.jsx. Liest in der Transaktion `tx`.
+ * (Verlauf), Seiten (Verlauf, auch gelöschte), Werkgruppen, Bildeinträge und
+ * Bildpfade, die Einstellungen der Künstler:in. Dieselben Zeitstempel wie die
+ * Tafel in Veroeffentlichen.jsx, dazu pfade (#347): Dieselbe Datei an einem
+ * zweiten Werk bekommt keinen neuen Bildeintrag, nur einen Pfad. Liest in der
+ * Transaktion `tx`.
  */
 async function geaendertSeit(tx, kuenstlerRef, t) {
-  const proben = [["history", "at"], ["seitenverlauf", "at"], ["werkgruppen", "updatedAt"], ["medien", "erstellt"]]
+  const proben = [["history", "at"], ["seitenverlauf", "at"], ["werkgruppen", "updatedAt"], ["medien", "erstellt"], ["pfade", "erstellt"]]
     .map(([c, feld]) => tx.get(kuenstlerRef.collection(c).where(feld, ">", t).limit(1)));
   const [k, ...rest] = await Promise.all([tx.get(kuenstlerRef), ...proben]);
   return (k.get("updatedAt")?.toMillis() ?? 0) > t.toMillis() || rest.some(s => !s.empty);

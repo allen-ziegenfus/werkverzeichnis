@@ -26,6 +26,6 @@ export function testdaten() {
   }
   // Webversionen (#380: ein Titelbild braucht Webversionen): pfade → medien wie gcf/process.js.
   for (const [id, m] of Object.entries(katalog.medien)) d[`artists/k/medien/${id}`] = m;
-  for (const [pfad, id] of Object.entries(katalog.dateien)) d[`artists/k/pfade/${encodeURIComponent(pfad)}`] = { medium: id };
+  for (const [pfad, id] of Object.entries(katalog.pfade)) d[`artists/k/pfade/${encodeURIComponent(pfad)}`] = { medium: id };
   return d;
 }
