@@ -156,7 +156,8 @@ zentrale)
   for rolle in \
     roles/serviceusage.serviceUsageAdmin roles/run.admin roles/iap.admin \
     roles/iam.serviceAccountAdmin roles/iam.serviceAccountUser roles/resourcemanager.projectIamAdmin \
-    roles/cloudbuild.builds.editor roles/cloudbuild.connectionAdmin; do
+    roles/cloudbuild.builds.editor roles/cloudbuild.connectionAdmin \
+    roles/artifactregistry.admin; do # Build-Image der Seiten (#129)
     wiederholen gcloud projects add-iam-policy-binding "$INFRA" --member="serviceAccount:$KONTO" \
       --role="$rolle" --condition=None >/dev/null
   done

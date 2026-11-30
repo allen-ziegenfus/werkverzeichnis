@@ -32,3 +32,11 @@ updates:
   - package-ecosystem: docker
     directory: /.github/build-images
     schedule: { interval: monthly }
+  # Basis des Build-Images der Seiten (#129). Node bleibt bei derselben
+  # Hauptversion wie in cloudbuild*.yaml (node:24).
+  - package-ecosystem: docker
+    directory: /docker/seite
+    schedule: { interval: monthly }
+    ignore:
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
