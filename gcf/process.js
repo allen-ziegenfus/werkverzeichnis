@@ -10,15 +10,19 @@
  *   R2:        <artist>/<md5>-<breite>.avif|webp   Bilder und erste Seiten von PDFs
  *              <artist>/<md5>.<endung>             Videos, unverändert kopiert
  *   Firestore: artists/<artist>/medien/<md5>       Breite, Höhe, Breiten, Formate, Vorschau
- *              artists/<artist>/pfade/<pfad>        { medium: <md5> } je Objektpfad (#259)
+ *              artists/<artist>/pfade/<pfad>        { medium: <md5>, erstellt } je Objektpfad (#259)
  *
  * pfade, weil medien nur den ersten Pfad einer Datei kennt (dieselbe Datei an zwei
- * Werken) und die Verwaltung so ohne Index vom Pfad zur Vorschau kommt.
+ * Werken) und die Verwaltung so ohne Index vom Pfad zur Vorschau kommt. Der Build
+ * liest sie im selben Zeitpunkt wie die Werke (#347); `erstellt` (Zeit des
+ * Servers, wie der Lesezeitpunkt), damit Veröffentlichen einen neuen Pfad als
+ * Änderung zählt.
  */
 import { createRequire } from "module";
 import path from "path";
 import sharp from "sharp";
 import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { FieldValue } from "firebase-admin/firestore";
 
 export const R2_KONTO = "cf3fa9a06c8f2e93e24fa3eeaa80b783";
 // Der R2-Bucket dieser Seite, aus gcf/.env bzw. der Umgebung (#137).
@@ -78,7 +82,7 @@ export async function originalVerarbeiten({ datei, md5, kuenstlerDok, r2, copyri
   const pfad = kuenstlerDok.collection("pfade").doc(pfadSchluessel(name));
   const vorhanden = await eintrag.get();
   if (vorhanden.exists) {
-    await pfad.set({ medium: id });
+    await pfad.set({ medium: id, erstellt: FieldValue.serverTimestamp() });
     return vorhanden.data();
   }
 
@@ -98,7 +102,7 @@ export async function originalVerarbeiten({ datei, md5, kuenstlerDok, r2, copyri
 
   daten = { ...daten, original: name, erstellt: new Date() };
   await eintrag.set(daten);
-  await pfad.set({ medium: id });
+  await pfad.set({ medium: id, erstellt: FieldValue.serverTimestamp() });
   return daten;
 }
 

@@ -44,7 +44,7 @@
     { "slug": "impressum", "titel": "Impressum", "kategorie": "Footer", "reihenfolge": 1,
       "text": "Erika Beispiel, Musterstraße 1, 12345 Musterstadt\n" }
   ],
-  "dateien": {
+  "pfade": {
     "artists/test/objekte.jpg": "00000000000000000000000000000001",
     "artists/test/film.jpg": "00000000000000000000000000000002",
     "artists/test/ob1.jpg": "00000000000000000000000000000001",

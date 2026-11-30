@@ -74,6 +74,8 @@ export interface Katalog {
   seiten: Seite[];
   /** Webversionen nach Fingerabdruck (MD5). */
   medien: Map<string, Medium>;
+  /** Objektpfad eines Originals -> sein Fingerabdruck (pfade/, #259), sobald die Bildfunktion es verarbeitet hat. */
+  pfade: Map<string, string>;
   /** Beim Lesen gefundene Datenprobleme; der Build meldet sie. */
   probleme: string[];
   /** Der Zeitpunkt, zu dem alles gelesen wurde (ISO), wenn aus Firestore. */
@@ -108,17 +110,20 @@ export async function firestoreKatalog(projekt: string, datenbank: string, kuens
   const probleme: string[] = [];
 
   // Alles zum selben Zeitpunkt lesen (eine Sekunde zurück, damit er sicher nicht
-  // in der Zukunft des Servers liegt). Veröffentlichen vergleicht Änderungen mit
-  // ihm, nicht mit dem Start des Builds (#67).
+  // in der Zukunft des Servers liegt), auch welche Datei hinter einem Bildpfad
+  // steht (pfade, #347). Veröffentlichen vergleicht Änderungen mit ihm, nicht mit
+  // dem Start des Builds (#67).
   const gelesen = Timestamp.fromMillis(Date.now() - 1000);
-  const [k, wg, ws, ss, ms] = await db.runTransaction(t => Promise.all([t.get(kuenstlerRef),
-    ...["werkgruppen", "works", "seiten", "medien"].map(c => t.get(kuenstlerRef.collection(c)))]),
+  const [k, wg, ws, ss, ms, ps] = await db.runTransaction(t => Promise.all([t.get(kuenstlerRef),
+    ...["werkgruppen", "works", "seiten", "medien", "pfade"].map(c => t.get(kuenstlerRef.collection(c)))]),
     { readOnly: true, readTime: gelesen });
   if (!k.exists) throw new Error(`artist "${kuenstlerId}" not in Firestore`);
   const { titel, websiteTitel, titelZeile1, titelZeile2, copyright } = k.data()!;
   const kuenstler = { titel, websiteTitel, titelZeile1, titelZeile2, copyright };
   const felder: Feld[] = felderVon(k.data());
   const medien = new Map(ms.docs.map(d => [d.id, d.data() as Medium]));
+  // Kennung wie pfadSchluessel in gcf/process.js.
+  const pfade = new Map(ps.docs.map(d => [decodeURIComponent(d.id), d.get("medium") as string]));
 
   const werkgruppen: Werkgruppe[] = wg.docs.map(d => {
     const g = d.data();
@@ -149,5 +154,5 @@ export async function firestoreKatalog(projekt: string, datenbank: string, kuens
     return { slug: d.id, titel: s.titel, kategorie: s.kategorie, reihenfolge: s.reihenfolge, text: s.text };
   }).sort((a, b) => a.reihenfolge - b.reihenfolge);
 
-  return { kuenstler, felder, werkgruppen, werke, seiten, medien, probleme, gelesen: gelesen.toDate().toISOString() };
+  return { kuenstler, felder, werkgruppen, werke, seiten, medien, pfade, probleme, gelesen: gelesen.toDate().toISOString() };
 }

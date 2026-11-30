@@ -3,10 +3,11 @@
  *
  *   FIRESTORE_PROJECT=... FIRESTORE_DATABASE=... ARTIST_ID=... yarn data
  *
- * Werke führen ihre Bilder als Pfade im Bucket der Originale (BUCKET, sonst der
- * Firebase-Bucket des Projekts). Die Bildfunktion hat deren Webversionen schon
- * erzeugt, ausgeliefert unter BILDER_URL; der Build verlinkt sie nur, über die
- * MD5 des Originals, die die Bucket-Liste liefert, ohne etwas herunterzuladen.
+ * Werke führen ihre Bilder als Pfade im Bucket der Originale. Die Bildfunktion
+ * hat deren Webversionen schon erzeugt, ausgeliefert unter BILDER_URL, und je
+ * Pfad die MD5 des Originals eingetragen (pfade/); der Build verlinkt sie nur,
+ * ohne etwas herunterzuladen. Pfade, Werke und Webversionen kommen aus demselben
+ * Lesezeitpunkt (#347).
  *
  *   TESTDATEN=tools/testdaten/katalog.json yarn data
  *
@@ -15,7 +16,6 @@
  */
 import * as fs from "fs";
 import { marked } from "marked";
-import { Storage } from "@google-cloud/storage";
 import { firestoreKatalog, werteVon, type Katalog, type Medium, type Werk } from "./catalog.js";
 import { felderVon } from "./felder.js";
 
@@ -34,7 +34,6 @@ const TESTDATEN = env.TESTDATEN;
 const PROJEKT = TESTDATEN ? "test" : pflicht("FIRESTORE_PROJECT");
 const DATENBANK = env.FIRESTORE_DATABASE ?? "werkverzeichnis";
 const KUENSTLER = TESTDATEN ? "test" : pflicht("ARTIST_ID");
-const BUCKET = env.BUCKET ?? `${PROJEKT}.firebasestorage.app`;
 const BILDER_URL = env.BILDER_URL ?? "/bilder";
 
 /**
@@ -86,28 +85,19 @@ function jahreAusloesen(jahr?: string): number[] {
   return jahre;
 }
 
-/** Die Originale der Künstler:in: Objektpfad -> MD5 (hex). */
-async function fingerabdruecke(): Promise<Map<string, string>> {
-  const [dateien] = await new Storage({ projectId: PROJEKT }).bucket(BUCKET)
-    .getFiles({ prefix: `artists/${KUENSTLER}/` });
-  return new Map(dateien.map(d => [d.name, Buffer.from(d.metadata.md5Hash!, "base64").toString("hex")]));
-}
-
 /**
- * Katalog und Bucket-Liste aus einer Datei: der Katalog wie aus Firestore, dazu
- * `dateien` (Objektpfad -> MD5) statt der Bucket-Liste; `medien` als Objekt.
- * Werke wie in Firestore, die Feldliste wie dort im Künstler-Dokument.
+ * Der Katalog aus einer Datei, wie aus Firestore; `medien` und `pfade`
+ * (Objektpfad -> MD5) als Objekte. Werke wie in Firestore, die Feldliste wie
+ * dort im Künstler-Dokument.
  */
-function testdaten(datei: string): [Katalog, Map<string, string>] {
+function testdaten(datei: string): Katalog {
   const d = JSON.parse(fs.readFileSync(datei, "utf8"));
   const felder = felderVon(d.kuenstler);
   const { felder: _, ...kuenstler } = d.kuenstler;
-  return [
-    { ...d, kuenstler, felder, medien: new Map(Object.entries(d.medien)), probleme: [],
-      werke: d.werke.map((w: any): Werk => ({ slug: w.slug, werkgruppe: w.werkgruppe, InvNr: w.InvNr, Titel: w.Titel,
-        images: w.images, ...(w.ausgeblendet === true && { ausgeblendet: true }), werte: werteVon(w, felder) })) },
-    new Map(Object.entries(d.dateien)),
-  ];
+  return { ...d, kuenstler, felder, probleme: [],
+    medien: new Map(Object.entries(d.medien)), pfade: new Map(Object.entries(d.pfade)),
+    werke: d.werke.map((w: any): Werk => ({ slug: w.slug, werkgruppe: w.werkgruppe, InvNr: w.InvNr, Titel: w.Titel,
+      images: w.images, ...(w.ausgeblendet === true && { ausgeblendet: true }), werte: werteVon(w, felder) })) };
 }
 
 /** Validierung ist der Preis einer schemalosen Quelle. Laut scheitern, nie eine Lücke zeigen. */
@@ -123,8 +113,7 @@ function art(text: string | undefined, gruppe: { titel: string; kurztitel?: stri
 }
 
 async function bauen() {
-  const [katalog, md5s] = TESTDATEN ? testdaten(TESTDATEN)
-    : await Promise.all([firestoreKatalog(PROJEKT, DATENBANK, KUENSTLER), fingerabdruecke()]);
+  const katalog = TESTDATEN ? testdaten(TESTDATEN) : await firestoreKatalog(PROJEKT, DATENBANK, KUENSTLER);
   probleme.push(...katalog.probleme);
   // Ausgeblendete Werke (#181) kommen nicht auf die Website.
   const ausgeblendet = katalog.werke.filter(w => w.ausgeblendet);
@@ -133,12 +122,13 @@ async function bauen() {
   const oeffentlich = katalog.felder.filter(f => f.oeffentlich && !f.archiviert);
 
   /**
-   * Ein gelistetes Bild als Bild. Fehlt es im Bucket oder gibt es noch keine
-   * Webversionen, ist das ein Datenproblem, keine Lücke zum Anzeigen.
+   * Ein gelistetes Bild als Bild. Hat die Bildfunktion es noch nicht verarbeitet
+   * (kein Eintrag in pfade) oder fehlen die Webversionen, ist das ein
+   * Datenproblem, keine Lücke zum Anzeigen.
    */
   function webBild(pfad: string, besitzer: string): Bild | null {
-    const md5 = md5s.get(pfad);
-    if (md5 === undefined) { probleme.push(`${besitzer}: image ${pfad} not in the bucket`); return null; }
+    const md5 = katalog.pfade.get(pfad);
+    if (md5 === undefined) { probleme.push(`${besitzer}: image ${pfad} not processed yet (not in pfade)`); return null; }
     const m = katalog.medien.get(md5);
     if (!m) { probleme.push(`${besitzer}: web versions of ${pfad} not made yet`); return null; }
     if (m.art === "fehler") console.warn(`  ${besitzer}: ${pfad} unreadable: ${m.fehler}`);
