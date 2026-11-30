@@ -4,8 +4,8 @@
 # ihren Branch und wenn jemand in der Verwaltungsseite auf Veröffentlichen
 # drückt (gcf/publish.js). Der Trigger setzt alle Substitutionen unten; die Titel
 # kommen aus dem Firestore-Dokument der Künstler:in. Läuft als
-# werkverzeichnis-build@, das Firestore und die Bucket-Liste liest; das
-# Cloudflare-Token kommt aus dem Secret Manager.
+# werkverzeichnis-build@, das Firestore liest; das Cloudflare-Token kommt aus
+# dem Secret Manager.
 options:
   # Pflicht bei einem selbst gewählten Servicekonto.
   logging: CLOUD_LOGGING_ONLY
@@ -32,7 +32,8 @@ steps:
       - PUBLIC_FIREBASE_PROJECT=$PROJECT_ID
       - PUBLIC_FIREBASE_API_KEY=${_FIREBASE_API_KEY}
       - PUBLIC_KUENSTLER=${_ARTIST}
-      # Der Bucket der Originale für build_data.ts (#137).
+      # Der Bucket der Originale (#137). build_data.ts braucht ihn nicht mehr (#347);
+      # bleibt, bis infra/gcp _BUCKET nicht mehr setzt (MUST_MATCH).
       - BUCKET=${_BUCKET}
 
   - id: deploy
