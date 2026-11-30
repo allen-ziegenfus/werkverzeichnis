@@ -22,7 +22,8 @@ test("Einschalten, Speichern steht im Protokoll, kopieren, leeren, ausschalten",
   await verwaltung(OB1);
   await page.getByRole("button", { name: "Fehlersuche einschalten" }).click();
   await expect(leiste(page)).toBeVisible();
-  expect(await page.evaluate(() => [window.__logLevel, window.__logLevelLite])).toEqual(["debug", "debug"]);
+  // Firestore Lite lädt erst etwas nach der Leiste (firestoreLite.js); darauf warten.
+  await expect.poll(() => page.evaluate(() => [window.__logLevel, window.__logLevelLite])).toEqual(["debug", "debug"]);
 
   await page.getByLabel("Jahr", { exact: true }).fill("1971");
   await page.getByRole("button", { name: "Speichern" }).last().click();
