@@ -268,13 +268,16 @@ resource "google_secret_manager_secret_iam_member" "leser" {
 # --- Bauen und veröffentlichen ------------------------------------------------
 
 # Das Build-Image (#129) liegt im Infra-Projekt (infra/zentrale/seite-image.tf);
-# der Build der Seite zieht es von dort.
+# der Build der Seite zieht es von dort. Das Repository muss es schon geben
+# (BOOTSTRAP.md §6). location ist seine Region, die der Zentrale; sie stimmt
+# mit var.region überein, solange keine Seite eine andere setzt.
 resource "google_artifact_registry_repository_iam_member" "build_image" {
   project    = var.infra_projekt
   location   = var.region
   repository = "werkverzeichnis"
   role       = "roles/artifactregistry.reader"
   member     = local.konten["werkverzeichnis-build"]
+  depends_on = [google_project_service.api]
 }
 
 # Die GitHub-Verbindung ohne Konsole (#112): Cloud Build liest das GitHub-Token

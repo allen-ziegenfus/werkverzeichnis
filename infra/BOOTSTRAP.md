@@ -50,6 +50,10 @@ infra/bootstrap.sh infra $INFRA_PROJECT <rechnungskonto-id>
 
 ## 3. Ein Seiten-Projekt
 
+In einem **neuen** Infra-Projekt zuerst die Zentrale einrichten (§6): Der Build
+jeder Seite zieht sein Image aus einem Repository, das die Zentrale anlegt
+(#129); ohne es scheitert das Anwenden der Seite.
+
 Kurz und mit Anleitung neben dem Terminal:
 [![In Cloud Shell öffnen](https://www.gstatic.com/cloudssh/images/open-btn.svg)](https://shell.cloud.google.com/cloudshell/editor?cloudshell_git_repo=https://github.com/allen-ziegenfus/werkverzeichnis&cloudshell_git_branch=main&cloudshell_tutorial=infra/NEUE-SEITE.md)
 
