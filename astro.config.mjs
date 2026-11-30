@@ -18,6 +18,9 @@ const BILDER_VON = process.env.BILDER_VON;
 export default defineConfig({
   integrations: [react(), sitemap({ filter: (page) => !page.includes("/verwaltung/") })],
   site: process.env.SITE,
+  // Wie bis Astro 6: Leerraum zwischen Elementen bleibt (Astro 7 entfernt ihn
+  // sonst auch zwischen Inline-Elementen, etwa in Menü und Eigenschaften).
+  compressHTML: true,
   vite: {
     // Im Build-Image (#129) ist node_modules ein Link; ohne das löst Vite Pfade
     // dorthin auf, und PostCSS verarbeitet Astro-Komponenten aus node_modules nicht.

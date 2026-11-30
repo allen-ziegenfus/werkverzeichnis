@@ -33,7 +33,9 @@ export default defineConfig({
     { name: "breit", use: { ...devices["Desktop Chrome"], viewport: { width: 1200, height: 900 } } },
   ],
   webServer: {
-    command: `npx astro dev --port ${PORT}`,
+    // --ignore-lock: im Vordergrund, auch wenn schon ein Dev-Server läuft oder ein
+    // KI-Agent die Tests startet (Astro 7 legt ihn sonst in den Hintergrund, #105).
+    command: `npx astro dev --port ${PORT} --ignore-lock`,
     cwd: "../..",
     url: `http://localhost:${PORT}/verwaltung/`,
     reuseExistingServer: !process.env.CI,
