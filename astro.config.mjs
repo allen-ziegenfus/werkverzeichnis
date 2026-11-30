@@ -25,6 +25,11 @@ export default defineConfig({
     // Im Build-Image (#129) ist node_modules ein Link; ohne das löst Vite Pfade
     // dorthin auf, und PostCSS verarbeitet Astro-Komponenten aus node_modules nicht.
     resolve: { preserveSymlinks: true },
-    ...(BILDER_VON ? { server: { proxy: { "/bilder/": { target: BILDER_VON, changeOrigin: true } } } } : {}),
+    // Vite 8 leitet die Browser-Konsole an den Dev-Server weiter, wenn ein KI-Agent
+    // ihn startet; dann ist console.* nicht mehr die des Browsers (Fehlersuche, #105).
+    server: {
+      forwardConsole: false,
+      ...(BILDER_VON ? { proxy: { "/bilder/": { target: BILDER_VON, changeOrigin: true } } } : {}),
+    },
   },
 });
