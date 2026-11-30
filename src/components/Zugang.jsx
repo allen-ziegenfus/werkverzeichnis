@@ -20,7 +20,7 @@ const bekannt = { nutzer: undefined, wer: undefined, pruefung: undefined };
 
 // Kopf, Werkzeugleiste und Zugang rufen useZugang() gleichzeitig auf (#390): Die
 // laufende Prüfung je Nutzer wird geteilt, damit das Dokument nur einmal gelesen
-// wird. Scheitert sie, wird sie vergessen; erneut() startet ohnehin neu.
+// wird. Scheitert sie, wird sie vergessen; erneut() startet eine neue.
 function pruefen(nutzer) {
   if (bekannt.pruefung?.nutzer === nutzer) return bekannt.pruefung.ergebnis;
   const ergebnis = gemessen("Rollenprüfung", async () => {
@@ -63,7 +63,6 @@ export function useZugang() {
     setWer(undefined);
     setFehler(undefined);
     if (!nutzer) return;
-    if (versuch > 0) bekannt.pruefung = undefined;
     let aktuell = true;
     pruefen(nutzer).then(
       ergebnis => { if (aktuell) setWer(ergebnis); },
@@ -71,7 +70,7 @@ export function useZugang() {
     return () => { aktuell = false; };
   }, [nutzer, versuch]);
 
-  return { nutzer, wer, fehler, erneut: () => setVersuch(v => v + 1) };
+  return { nutzer, wer, fehler, erneut: () => { bekannt.pruefung = undefined; setVersuch(v => v + 1); } };
 }
 
 

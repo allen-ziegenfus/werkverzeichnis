@@ -56,5 +56,7 @@ test("Rollenprüfung nur einmal, auch wenn sie dauert", async ({ page, verwaltun
   const z = zeiten(page);
   await verwaltung("/verwaltung/werkgruppen/", { schalter: { __kuenstlerVerzoegern: 500 } });
   await expect(page.getByRole("row", { name: /Objekte/ })).toBeVisible({ timeout: 15_000 });
+  // Auch der Kopf hat seine Rolle: Seine Reiter stehen da.
+  await expect(page.getByRole("navigation").getByRole("link").first()).toBeVisible();
   expect(z.filter(t => t.startsWith("Zeit: Rollenprüfung "))).toHaveLength(1);
 });
