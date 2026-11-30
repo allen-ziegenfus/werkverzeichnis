@@ -1,5 +1,4 @@
 import { defineConfig } from 'astro/config';
-import tailwind from "@astrojs/tailwind";
 import react from "@astrojs/react";
 import * as dotenv from 'dotenv';
 dotenv.config()
@@ -17,7 +16,7 @@ const BILDER_VON = process.env.BILDER_VON;
 
 // https://astro.build/config
 export default defineConfig({
-  integrations: [tailwind(), react(), sitemap({ filter: (page) => !page.includes("/verwaltung/") })],
+  integrations: [react(), sitemap({ filter: (page) => !page.includes("/verwaltung/") })],
   site: process.env.SITE,
   vite: {
     // Im Build-Image (#129) ist node_modules ein Link; ohne das löst Vite Pfade

@@ -1,0 +1,4 @@
+/* Früher von @astrojs/tailwind eingefügt (#105); beide Layouts importieren es. */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
