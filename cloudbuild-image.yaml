@@ -1,0 +1,23 @@
+# Baut das Image für den Build der Seiten (docker/seite/Dockerfile, #129), wenn
+# sich auf main die Abhängigkeiten ändern. Läuft im Infra-Projekt als
+# seite-image@ (infra/zentrale/seite-image.tf). Tags: der Commit und main;
+# cloudbuild.yaml nimmt main.
+options:
+  logging: CLOUD_LOGGING_ONLY
+  substitution_option: MUST_MATCH
+
+steps:
+  - id: bauen
+    name: gcr.io/cloud-builders/docker
+    args:
+      - build
+      - --file=docker/seite/Dockerfile
+      - --tag=$LOCATION-docker.pkg.dev/$PROJECT_ID/werkverzeichnis/seite:$COMMIT_SHA
+      - --tag=$LOCATION-docker.pkg.dev/$PROJECT_ID/werkverzeichnis/seite:main
+      - .
+
+images:
+  - $LOCATION-docker.pkg.dev/$PROJECT_ID/werkverzeichnis/seite:$COMMIT_SHA
+  - $LOCATION-docker.pkg.dev/$PROJECT_ID/werkverzeichnis/seite:main
+
+timeout: 1200s
