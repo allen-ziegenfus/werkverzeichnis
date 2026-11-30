@@ -12,7 +12,7 @@ test("Ausgeschaltet: nur der Link, kein Protokoll, SDK nicht im Debug-Modus", as
   const page = await verwaltung(OB1);
   await expect(page.getByRole("button", { name: "Fehlersuche einschalten" })).toBeVisible();
   await expect(leiste(page)).toHaveCount(0);
-  expect(await page.evaluate(() => window.__logLevel)).toBeUndefined();
+  expect(await page.evaluate(() => [window.__logLevel, window.__logLevelLite])).toEqual([undefined, undefined]);
   // Kein Mehraufwand: Die Konsole ist die des Browsers.
   expect(await page.evaluate(() => ["debug", "log", "info", "warn", "error"].every(s => /\[native code\]/.test(String(console[s]))))).toBe(true);
 });
@@ -22,7 +22,8 @@ test("Einschalten, Speichern steht im Protokoll, kopieren, leeren, ausschalten",
   await verwaltung(OB1);
   await page.getByRole("button", { name: "Fehlersuche einschalten" }).click();
   await expect(leiste(page)).toBeVisible();
-  expect(await page.evaluate(() => [window.__logLevel, window.__logLevelLite])).toEqual(["debug", "debug"]);
+  // Firestore Lite lädt erst etwas nach der Leiste (firestoreLite.js); darauf warten.
+  await expect.poll(() => page.evaluate(() => [window.__logLevel, window.__logLevelLite])).toEqual(["debug", "debug"]);
 
   await page.getByLabel("Jahr", { exact: true }).fill("1971");
   await page.getByRole("button", { name: "Speichern" }).last().click();
