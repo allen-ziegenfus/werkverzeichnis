@@ -5,8 +5,10 @@
 # Gebaut vom Trigger seite-image-main (cloudbuild-image.yaml), von Hand im
 # Repo-Wurzelverzeichnis:
 #   docker build -f docker/seite/Dockerfile .
-FROM node:24-slim
+# Volle Version, damit Dependabot auch Patches bringt (und damit einen neuen Bau).
+FROM node:24.22.3-slim
 
 WORKDIR /opt/deps
 COPY package.json yarn.lock ./
-RUN yarn install --frozen-lockfile --non-interactive && yarn cache clean
+RUN (command -v yarn >/dev/null || npm install -g yarn@1) \
+ && yarn install --frozen-lockfile --non-interactive && yarn cache clean
