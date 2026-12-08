@@ -89,7 +89,7 @@ export default function ImportZuordnung({ t, felder, gruppen, zuordnung, aendern
               <option value="">– wählen –</option>
               {t.spalten.map(s => <option key={s.index} value={s.index}>{buchstabe(s.index)}: {s.name}</option>)}
             </select>
-            <span className="text-sm text-gray-600">(Titel, Kurztitel oder Kennung der Werkgruppe)</span>
+            <span className="text-sm text-gray-600">(Titel, Kurztitel, Kennung oder ganzer Pfad wie „Städte › Köln“)</span>
           </label>
         </fieldset>
         {unbekannt.length > 0 && (
