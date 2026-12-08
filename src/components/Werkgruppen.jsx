@@ -14,7 +14,8 @@ import { werkgruppeAendern, werkgruppenFassung } from "./werkgruppeSchreiben.js"
 
 /**
  * Die Werkgruppen der Künstler:in dieser Website: Titel, Kurztitel, Reihenfolge,
- * Titelbild (#380, hochgeladen, gehört zu keinem Werk). Jede Änderung schreibt
+ * Titelbild (#380, hochgeladen, gehört zu keinem Werk) und die Gruppe darüber
+ * (#233; `reihenfolge` ordnet die Gruppen derselben Ebene). Jede Änderung schreibt
  * einen Eintrag in `werkgruppenverlauf` (#106).
  */
 
@@ -22,7 +23,7 @@ import { werkgruppeAendern, werkgruppenFassung } from "./werkgruppeSchreiben.js"
 const BILDTYPEN = Object.keys(TYPEN).filter(e => TYPEN[e].startsWith("image/")).map(e => "." + e).join(",");
 
 export { werkgruppenFassung };
-export const WERKGRUPPENFELDER = { titel: "Titel", kurztitel: "Kurztitel", reihenfolge: "Reihe", cover: "Titelbild" };
+export const WERKGRUPPENFELDER = { titel: "Titel", kurztitel: "Kurztitel", reihenfolge: "Reihe", cover: "Titelbild", obergruppe: "Gehört zu" };
 
 const zuKennung = (s, max) => slugify(s, { lower: true }).replace(/[^a-z0-9-]/g, "").slice(0, max);
 const meldung = e => e.code === "permission-denied" ? "Von den Regeln abgelehnt." : e.message;
@@ -35,6 +36,7 @@ export default function WerkgruppenSeite() {
 function Werkgruppen({ kuenstlerId, ich, bearbeitbar }) {
   const { data: gruppen, error: ladefehler } = useWerkgruppen();
   const [titel, setTitel] = useState("");
+  const [unter, setUnter] = useState("");               // Obergruppe der neuen Werkgruppe; bleibt für die nächste
   const [laedt, setLaedt] = useState();                 // { id, name, anteil }; bis das cover gespeichert ist
   const [nichtGesetzt, setNichtGesetzt] = useState();   // hochgeladen, aber cover nicht gespeichert: { g, pfad }
   // Neue Werkgruppe eingetippt, aber nicht hinzugefügt (#324); Titelbild lädt oder ist noch nicht gespeichert (#380).
@@ -61,7 +63,7 @@ function Werkgruppen({ kuenstlerId, ich, bearbeitbar }) {
     try {
       await runTransaction(db, async tx => {
         if ((await tx.get(ref)).exists()) throw new Error(`„${id}“ gibt es schon.`);
-        const neu = { titel: titel.trim(), kurztitel: null, reihenfolge };
+        const neu = { titel: titel.trim(), kurztitel: null, reihenfolge, ...(unter && { obergruppe: unter }) };
         const eintrag = doc(verlauf);
         tx.set(eintrag, { werkgruppe: id, by: ich, at: serverTimestamp(), vorher: null, nachher: werkgruppenFassung(neu) });
         tx.set(ref, { ...neu, updatedAt: serverTimestamp(), lastChange: eintrag.id });
@@ -124,10 +126,11 @@ function Werkgruppen({ kuenstlerId, ich, bearbeitbar }) {
         ? <>Lade „{laedt.name}“ hoch… {Math.round(laedt.anteil * 100)} %</> : <>Speichere „{laedt.name}“ als Titelbild…</>}</p>}
       {ladefehler && !gruppen && <p className="text-red-700 text-sm">{meldung(ladefehler)}</p>}
       {!gruppen && !ladefehler && <Skelett />}
-      {gruppen && <div className="overflow-x-auto"><table className="text-sm w-full">
+      {/* relative: sonst ragen die unsichtbaren Dateifelder aus der Tabelle und verbreitern die Seite. */}
+      {gruppen && <div className="relative overflow-x-auto"><table className="text-sm w-full">
         <thead>
           <tr className="text-left text-gray-600">
-            <th className="w-16">Reihe</th><th>Titel</th><th>Kurztitel</th><th className="hidden sm:table-cell">Kennung</th><th>Titelbild</th>
+            <th className="w-16">Reihe</th><th>Titel</th><th>Gehört zu</th><th>Kurztitel</th><th className="hidden sm:table-cell">Kennung</th><th>Titelbild</th>
           </tr>
         </thead>
         <tbody>
@@ -139,11 +142,20 @@ function Werkgruppen({ kuenstlerId, ich, bearbeitbar }) {
                        onBlur={e => Number(e.target.value) !== g.reihenfolge
                          && aendern(g, { reihenfolge: Math.trunc(Number(e.target.value)) })} />
               </td>
-              <td>
-                <input key={g.titel} className="border p-1 w-full disabled:bg-gray-100" disabled={!bearbeitbar} defaultValue={g.titel}
+              <td style={{ paddingLeft: `${Math.min(g.ebene, 4)}rem` }}>
+                <input key={g.titel} aria-label={`Titel von ${g.name}`} className="border p-1 w-full min-w-32 disabled:bg-gray-100" disabled={!bearbeitbar} defaultValue={g.titel}
                        ref={g.id === ziel ? zielFeld : undefined}
                        onBlur={e => e.target.value.trim() && e.target.value !== g.titel
                          && aendern(g, { titel: e.target.value.trim() })} />
+              </td>
+              <td>
+                <select className="border p-1 w-full min-w-32 max-w-60 bg-white disabled:bg-gray-100" disabled={!bearbeitbar}
+                        aria-label={`${g.titel} gehört zu`} value={g.pfad.at(-2) ?? ""}
+                        onChange={e => aendern(g, { obergruppe: e.target.value || null })}>
+                  <option value="">– oben –</option>
+                  {/* Nicht sie selbst und nichts darunter. */}
+                  {gruppen.filter(o => !o.pfad.includes(g.id)).map(o => <option key={o.id} value={o.id}>{o.name}</option>)}
+                </select>
               </td>
               <td>
                 <input key={g.kurztitel ?? ""} className="border p-1 w-full disabled:bg-gray-100" disabled={!bearbeitbar} defaultValue={g.kurztitel ?? ""}
@@ -170,10 +182,17 @@ function Werkgruppen({ kuenstlerId, ich, bearbeitbar }) {
       </table></div>}
       {bearbeitbar && (
         <>
-          <p className="text-xs text-gray-600">Änderungen werden beim Verlassen des Feldes gespeichert.</p>
-          <div className="flex gap-2">
-            <input className="border p-1 flex-1" placeholder="Neue Werkgruppe" value={titel}
+          <p className="text-xs text-gray-600">
+            Änderungen werden beim Verlassen des Feldes gespeichert. „Reihe“ ordnet die Werkgruppen, die zur selben gehören.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <input className="border p-1 flex-1 min-w-40" placeholder="Neue Werkgruppe" value={titel}
                    onChange={e => setTitel(e.target.value)} />
+            <select className="border p-1 bg-white max-w-60" aria-label="Neue Werkgruppe gehört zu" value={unter}
+                    onChange={e => setUnter(e.target.value)}>
+              <option value="">– oben –</option>
+              {gruppen?.map(g => <option key={g.id} value={g.id}>unter {g.name}</option>)}
+            </select>
             <button className={hauptknopf} disabled={!gruppen || !zuKennung(titel, 60)} onClick={hinzufuegen}>Hinzufügen</button>
           </div>
         </>

@@ -1,0 +1,27 @@
+---
+/** Wo die Seite steht: Startseite / Städte / Köln / …, jede Werkgruppe ein Link (#233). */
+export interface Props {
+  pfad: { Slug: string; Titel: string }[];
+  /** Am Ende: das Werk selbst. */
+  werk?: { href: string; text: string };
+}
+const { pfad, werk } = Astro.props;
+const teile = [
+  { href: "/", text: "Startseite" },
+  ...pfad.map((g) => ({ href: `/${g.Slug}`, text: g.Titel })),
+  ...(werk ? [werk] : []),
+];
+---
+
+<nav class="print:hidden" aria-label="Brotkrumen">
+  <ul class="flex flex-row flex-wrap">
+    {
+      teile.map((t, i) => (
+        <li>
+          <a class="text-blue-800 dark:text-blue-400" href={t.href}>{t.text}</a>
+          {i < teile.length - 1 && <>&nbsp; / &nbsp;</>}
+        </li>
+      ))
+    }
+  </ul>
+</nav>

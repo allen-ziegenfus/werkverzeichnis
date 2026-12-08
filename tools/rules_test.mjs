@@ -93,7 +93,8 @@ const FELDER = [{ schluessel: "Jahr", name: "Jahr", lang: false, oeffentlich: tr
 const mitFelder = (d, felder = FELDER) => ({ ...d, felder });
 const kutscherFelder = { ...kutscher, felder: FELDER, lastChange: "e1" };
 const kuenstlerDavor = d => [{ function: "get", args: [{ exactValue: KUENSTLER }], result: { value: { data: d } } }];
-const werkgruppenFassung = ({ titel, kurztitel = null, reihenfolge, cover = null }) => ({ titel, kurztitel, reihenfolge, cover });
+const werkgruppenFassung = ({ titel, kurztitel = null, reihenfolge, cover = null, obergruppe }) =>
+  ({ titel, kurztitel, reihenfolge, cover, ...(obergruppe && { obergruppe }) });
 const gruppeNeu = { ...gruppe, titel: "Fotos", lastChange: "g1" };
 const FOTOGRAFIE = `${wurzel}/artists/kutscher/werkgruppen/fotografie`;
 const werkgruppenEintrag = nachher => [{ function: "getAfter",
@@ -376,6 +377,28 @@ const faelle = [
   fall("fehlendes Feld ergänzen mit Verlaufseintrag", "ALLOW", als(ADMIN), "update", "artists/kutscher",
     { daten: { ...kutscher, copyright: "", lastChange: "e1", updatedAt: JETZT }, vorhanden: (({ copyright, ...k }) => k)(kutscher),
       mocks: einstellungsEintrag(einstellungen({ ...kutscher, copyright: "" })) }),
+  // Untergruppen (#233); die Werkgruppe objekte gibt es, andere nicht.
+  ...[["unter einer vorhandenen", "ALLOW", "objekte"], ["unter einer unbekannten", "DENY", "gibts-nicht"],
+    ["unter sich selbst", "DENY", "fotografie"], ["unter einem Pfad", "DENY", "../x"], ["unter einer Zahl", "DENY", 3],
+    ["mit obergruppe: null", "ALLOW", null]].flatMap(([name, erwartung, obergruppe]) => {
+    const daten = { ...gruppeNeu, obergruppe };
+    const mocks = [...werkgruppeDa, { function: "exists", args: [{ exactValue: FOTOGRAFIE }], result: { value: true } },
+      ...werkgruppenEintrag(werkgruppenFassung(daten))];
+    return [
+      fall(`Werkgruppe ${name}, ändern`, erwartung, als(ADMIN), "update", "artists/kutscher/werkgruppen/fotografie",
+        { daten, vorhanden: gruppe, mocks }),
+      fall(`Werkgruppe ${name}, anlegen`, erwartung, als(ADMIN), "create", "artists/kutscher/werkgruppen/fotografie",
+        { daten, mocks }),
+    ];
+  }),
+  fall("Obergruppe ändern, Verlauf ohne sie", "DENY", als(ADMIN), "update", "artists/kutscher/werkgruppen/fotografie",
+    { daten: { ...gruppeNeu, obergruppe: "objekte" }, vorhanden: gruppe, mocks: [...werkgruppeDa, ...werkgruppenEintrag(werkgruppenFassung(gruppeNeu))] }),
+  fall("Bearbeiter:in ordnet keine Werkgruppe um", "DENY", als(EDITOR), "update", "artists/kutscher/werkgruppen/fotografie",
+    { daten: { ...gruppeNeu, obergruppe: "objekte" }, vorhanden: gruppe,
+      mocks: [...werkgruppeDa, ...werkgruppenEintrag(werkgruppenFassung({ ...gruppeNeu, obergruppe: "objekte" }))] }),
+  fall("Werkgruppenverlauf mit Obergruppe", "ALLOW", als(ADMIN), "create", "artists/kutscher/werkgruppenverlauf/g1",
+    { daten: werkgruppenVerlauf(werkgruppenFassung(gruppe), werkgruppenFassung({ ...gruppeNeu, obergruppe: "objekte" })),
+      mocks: [...werkgruppeDavor(gruppe), ...werkgruppeDanach({ ...gruppeNeu, obergruppe: "objekte" })] }),
   fall("Werkgruppenverlauf beim Ändern", "ALLOW", als(ADMIN), "create", "artists/kutscher/werkgruppenverlauf/g1",
     { daten: werkgruppenVerlauf(werkgruppenFassung(gruppe), werkgruppenFassung(gruppeNeu)),
       mocks: [...werkgruppeDavor(gruppe), ...werkgruppeDanach(gruppeNeu)] }),

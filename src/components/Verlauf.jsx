@@ -12,6 +12,7 @@ import { feldNamen } from "./werkFeld.js";
 import { felderVon } from "../werkverzeichnis/felder.js";
 import Skelett from "./Skelett.jsx";
 import { WERKGRUPPENFELDER, werkgruppenFassung } from "./Werkgruppen.jsx";
+import { imKreis } from "./werkgruppeSchreiben.js";
 import Zugang from "./Zugang.jsx";
 import { wann } from "./zeit.js";
 import { knopfKlein as knopf } from "./knoepfe.js";
@@ -212,8 +213,11 @@ async function werkgruppeZuruecksetzen(kuenstlerId, ich, g) {
     const zurueck = g.felder.filter(k => (ist[k] ?? null) === (g.nachher[k] ?? null));
     if (!zurueck.length) return false;
     const werte = Object.fromEntries(zurueck.map(k => [k, g.vorher[k] ?? null]));
+    // Inzwischen umgeordnet (#233): Die frühere Obergruppe steht jetzt unter dieser; dann bleibt der Platz.
+    if (werte.obergruppe && await imKreis(tx, g.id, werte.obergruppe)) delete werte.obergruppe;
+    if (!Object.keys(werte).length) return false;
     const eintrag = doc(collection(db, "artists", kuenstlerId, "werkgruppenverlauf"));
-    tx.set(eintrag, { werkgruppe: g.id, by: ich, at: serverTimestamp(), vorher: ist, nachher: { ...ist, ...werte } });
+    tx.set(eintrag, { werkgruppe: g.id, by: ich, at: serverTimestamp(), vorher: ist, nachher: werkgruppenFassung({ ...ist, ...werte }) });
     tx.update(ref, { ...werte, updatedAt: serverTimestamp(), lastChange: eintrag.id });
     return true;
   });

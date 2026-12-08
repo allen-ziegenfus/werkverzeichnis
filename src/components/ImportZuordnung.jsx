@@ -77,7 +77,7 @@ export default function ImportZuordnung({ t, felder, gruppen, zuordnung, aendern
             <select className={auswahl} value={fest}
                     aria-label="Werkgruppe für alle" onChange={e => setGruppe({ art: "fest", fest: e.target.value })}>
               <option value="">– wählen –</option>
-              {gruppen.map(g => <option key={g.id} value={g.id}>{g.titel}</option>)}
+              {gruppen.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}
             </select>
           </label>
           <label className="flex flex-wrap items-center gap-2">

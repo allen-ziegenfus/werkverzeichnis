@@ -26,6 +26,12 @@ export interface Props {
 
 const fussSeiten = seiten.filter((seite) => seite.Kategorie === "Footer");
 const kopfSeiten = seiten.filter((seite) => seite.Kategorie === "Header");
+// Das Menü zeigt die oberen zwei Ebenen der Werkgruppen (#233), von der zweiten nur die ersten.
+const IM_MENUE = 6;
+const obereGruppen = werkgruppen.filter((g) => g.Ebene === 0).map((g) => ({
+  ...g,
+  untere: werkgruppen.filter((u) => g.Untergruppen.includes(u.Slug)),
+}));
 const jahr = new Date().getFullYear();
 const { titel, beschreibung, bild, keinIndex, werkKennung, werkgruppeKennung, seiteKennung } = Astro.props;
 
@@ -119,7 +125,7 @@ const vorschauBildUrl = new URL(bild, kanonischeUrl);
 
       <nav class="print:hidden">
         <Astronav closeOnClick>
-          <MenuItems class="hidden justify-center lg:hidden h-screen">
+          <MenuItems class="hidden justify-center lg:hidden h-screen overflow-y-auto pb-32">
             <Dropdown class="group group:relative bg-gray-200 dark:bg-neutral-800">
               <button
                 class="text-lg w-full text-left my-2 mb-0 py-4 px-2 flex items-center"
@@ -183,7 +189,7 @@ const vorschauBildUrl = new URL(bild, kanonischeUrl);
               </button>
               <DropdownItems class="group:absolute last:pb-2">
                 {
-                  werkgruppen.map((werkgruppe) => (
+                  obereGruppen.map((werkgruppe) => (
                     <li>
                       <a
                         class="px-2 text-sm  hover:bg-gray-800 hover:text-white dark:hover:bg-neutral-200 dark:hover:text-black cursor-pointer "
@@ -192,6 +198,20 @@ const vorschauBildUrl = new URL(bild, kanonischeUrl);
                         &gt;
                         {werkgruppe.Titel}
                       </a>
+                      {werkgruppe.untere.length > 0 && (
+                        <ul class="pl-6">
+                          {werkgruppe.untere.slice(0, IM_MENUE).map((u) => (
+                            <li>
+                              <a class="px-2 text-sm hover:bg-gray-800 hover:text-white dark:hover:bg-neutral-200 dark:hover:text-black" href={`/${u.Slug}`}>{u.Titel}</a>
+                            </li>
+                          ))}
+                          {werkgruppe.untere.length > IM_MENUE && (
+                            <li>
+                              <a class="px-2 text-sm underline" href={`/${werkgruppe.Slug}`}>alle {werkgruppe.untere.length}</a>
+                            </li>
+                          )}
+                        </ul>
+                      )}
                     </li>
                   ))
                 }
@@ -315,17 +335,26 @@ const vorschauBildUrl = new URL(bild, kanonischeUrl);
                 >
                 </div>
                 <DropdownItems
-                  class="group:absolute absolute bg-gray-200 dark:bg-neutral-800 w-full left-0 grid grid-cols-4"
+                  class="group:absolute absolute bg-gray-200 dark:bg-neutral-800 w-full left-0 grid grid-cols-4 max-h-[75vh] overflow-y-auto"
                 >
                   {
-                    werkgruppen.map((werkgruppe) => (
-                      <a
-                        class="p-3 m-3 cursor-pointer border-2 rounded-lg border-gray-400 hover:border-gray-600 dark:border-neutral-500 dark:hover:border-neutral-300 border-solid flex justify-center flex-wrap"
-                        href={`/${werkgruppe.Slug}`}
-                      >
-                        <img src={werkgruppe.Thumbnail} class="h-[8vh]" />
-                        <div class="text-center w-full">{werkgruppe.Titel}</div>
-                      </a>
+                    obereGruppen.map((werkgruppe) => (
+                      <div class="p-3 m-3 border-2 rounded-lg border-gray-400 hover:border-gray-600 dark:border-neutral-500 dark:hover:border-neutral-300 border-solid">
+                        <a class="cursor-pointer flex justify-center flex-wrap" href={`/${werkgruppe.Slug}`}>
+                          <img src={werkgruppe.Thumbnail} class="h-[8vh]" />
+                          <div class="text-center w-full">{werkgruppe.Titel}</div>
+                        </a>
+                        {werkgruppe.untere.length > 0 && (
+                          <ul class="mt-2 text-sm flex flex-wrap justify-center gap-x-3">
+                            {werkgruppe.untere.slice(0, IM_MENUE).map((u) => (
+                              <li><a class="hover:underline" href={`/${u.Slug}`}>{u.Titel}</a></li>
+                            ))}
+                            {werkgruppe.untere.length > IM_MENUE && (
+                              <li><a class="underline" href={`/${werkgruppe.Slug}`}>alle {werkgruppe.untere.length}</a></li>
+                            )}
+                          </ul>
+                        )}
+                      </div>
                     ))
                   }
                 </DropdownItems>

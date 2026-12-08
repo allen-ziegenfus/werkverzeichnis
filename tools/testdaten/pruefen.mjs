@@ -12,11 +12,14 @@
  *     Feldliste, mit deren Namen; ohne Feldliste wie die alte Werkseite
  *     (STANDARD_FELDER). Dafür baut es die Daten ein zweites Mal, ohne `felder`,
  *     in ein eigenes Verzeichnis.
+ *   - Untergruppen (#233): Baum, Zahlen, Titelbild, Seiten und Brotkrumen; eine
+ *     unbekannte Obergruppe und ein Kreis werden gemeldet, ohne Werke zu verlieren.
  */
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { alsBaum } from "../../src/werkverzeichnis/baum.js";
 
 const KATALOG = "tools/testdaten/katalog.json";
 const katalog = JSON.parse(fs.readFileSync(KATALOG, "utf8"));
@@ -62,6 +65,28 @@ for (const w of versteckt) {
   }
 }
 for (const w of sichtbar) pruefe(fs.existsSync(`dist/${w.werkgruppe}/${w.slug}/index.html`), `${w.InvNr} hat keine Seite`);
+
+// --- Untergruppen (#233) ----------------------------------------------------
+const gruppen = JSON.parse(fs.readFileSync("public/werkgruppen.json", "utf8"));
+const baum = gruppen.map(g => `${g.Ebene} ${g.Slug} ${g.Count}/${g.Records.length}`);
+const baumSoll = ["0 objekte 3/3", "0 filme-und-video 1/1", "0 staedte 2/0", "1 koeln 2/1", "2 altstadt 1/1", "1 bonn 0/0"];
+pruefe(JSON.stringify(baum) === JSON.stringify(baumSoll), `Baum der Werkgruppen: ${baum.join(", ")}; erwartet ${baumSoll.join(", ")}`);
+pruefe(gruppen.find(g => g.Slug === "staedte")?.Thumbnail.includes("00000000000000000000000000000003"),
+  "Städte ohne Titelbild nimmt nicht das erste Bild aus den Untergruppen");
+// Nur der Inhalt, ohne das Menü im Kopf.
+const inhalt = datei => { const h = fs.readFileSync(datei, "utf8"); return h.slice(h.indexOf('aria-label="Brotkrumen"') >>> 0, h.indexOf("<footer")); };
+const links = datei => [...inhalt(datei).matchAll(/href="([^"]*)"/g)].map(m => m[1]);
+pruefe(links("dist/koeln/index.html").join(" ") === "/ /staedte /koeln /altstadt /koeln/st1",
+  `dist/koeln: Links ${links("dist/koeln/index.html").join(" ")}`);
+pruefe(links("dist/altstadt/st2/index.html").slice(0, 5).join(" ") === "/ /staedte /koeln /altstadt /altstadt/st2",
+  `dist/altstadt/st2: Brotkrumen ${links("dist/altstadt/st2/index.html").slice(0, 5).join(" ")}`);
+{
+  const gemeldet = [];
+  const g = (id, obergruppe) => ({ id, titel: id, reihenfolge: 1, obergruppe });
+  const b = alsBaum([g("a", "b"), g("b", "a"), g("c", "fehlt"), g("d", "d"), g("e", "a")], id => gemeldet.push(id));
+  pruefe(b.map(x => x.ebene + x.id).join(" ") === "0a 1b 1e 0c 0d", `Kreise im Baum: ${b.map(x => x.ebene + x.id).join(" ")}`);
+  pruefe(gemeldet.sort().join("") === "acd", `Kreise im Baum gemeldet: ${gemeldet}`);
+}
 
 // --- Eigenschaften in der Reihenfolge der Feldliste --------------------------
 const OB1 = katalog.werke.find(w => w.slug === "ob1");

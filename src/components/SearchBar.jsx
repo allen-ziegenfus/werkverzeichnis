@@ -85,6 +85,7 @@ export default function Suche() {
           ...suchMetadaten.Werkgruppen.map((werkgruppe) => ({
             value: werkgruppe.WerkgruppenSlug,
             label: werkgruppe.WerkgruppenTitel,
+            mit: werkgruppe.MitUntergruppen,
           })),
         ]);
         setGewaehlteWerkgruppe(alle);
@@ -130,7 +131,8 @@ export default function Suche() {
             .length > 0) &&
         (bildVorhanden ? !eintrag.Thumbnail.includes("placeholder") : true) &&
         (gewaehlteWerkgruppe.value == "all" ||
-          gewaehlteWerkgruppe.value == eintrag.WerkgruppeSlug)
+          // Samt Untergruppen (#233); eine gemerkte Auswahl von davor kennt sie nicht.
+          (gewaehlteWerkgruppe.mit ?? [gewaehlteWerkgruppe.value]).includes(eintrag.WerkgruppeSlug))
     );
 
     let anzuzeigen = gefiltert;

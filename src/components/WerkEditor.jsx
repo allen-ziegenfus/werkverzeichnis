@@ -484,7 +484,7 @@ function WerkEditor({ nutzer }) {
   const gesucht = suche.trim();
   const alsInvNr = /\d/.test(gesucht) && INVNR_MUSTER.test(gesucht);
   // Nach einem Werk gleich das nächste (#240): die Inv. Nr. hochgezählt vorgeschlagen.
-  const gruppenName = gruppenTitel ?? gruppe;
+  const gruppenName = gruppen?.find(g => g.id === gruppe)?.name ?? gruppe;   // mit den Gruppen darüber (#233)
   const gruppeWaehlen = g => {
     if (!verlassen()) return;
     setGruppe(g); setWerk(undefined); setNeu(undefined); setSuche("");
@@ -527,17 +527,19 @@ function WerkEditor({ nutzer }) {
         ? `Kein Zugriff mit ${nutzer.email}.` : ladefehler.message}</p>}
 
       {!gruppen && !ladefehler && <Skelett zeilen={1} />}
-      {/* Die Werkgruppen als Liste (#282); ein Klick zeigt ihre Werke. */}
+      {/* Die Werkgruppen als Liste (#282), Untergruppen eingerückt (#233); ein Klick zeigt
+          ihre eigenen Werke, darum zählt auch nur, was direkt in ihr steht. */}
       {gruppen && !gruppe && !ziel.current && (
         <ul className="divide-y border rounded" aria-label="Werkgruppen">
           {gruppen.map(g => (
             <li key={g.id}>
               <button type="button" className="w-full flex items-center gap-3 p-2 text-left hover:bg-gray-50"
+                      style={{ paddingLeft: `${0.5 + 1.5 * Math.min(g.ebene, 4)}rem` }}
                       onClick={() => gruppeWaehlen(g.id)}>
                 <Vorschaubild key={g.cover} pfad={g.cover} />
                 <span className="flex-1 font-medium">{g.titel}</span>
                 <span className="text-sm text-gray-600">
-                  {anzahl?.[g.id] === undefined ? "" : `${anzahl[g.id]} ${anzahl[g.id] === 1 ? "Werk" : "Werke"}`}
+                  {anzahl?.[g.id] === undefined ? "" : !anzahl[g.id] && g.untere.length ? "nur Untergruppen" : `${anzahl[g.id]} ${anzahl[g.id] === 1 ? "Werk" : "Werke"}`}
                 </span>
               </button>
             </li>

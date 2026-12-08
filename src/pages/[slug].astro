@@ -1,5 +1,6 @@
 ---
 import einstellungen from "../../public/site.json";
+import Brotkrumen from "../components/Brotkrumen.astro";
 import Card from "../components/Card.astro";
 import Layout from "../layouts/Layout.astro";
 import werkgruppen from "../../public/werkgruppen.json";
@@ -12,6 +13,8 @@ export async function getStaticPaths() {
   }));
 }
 const { werkgruppe } = Astro.props;
+// Erst die Untergruppen, dann die eigenen Werke (#233).
+const untergruppen = werkgruppen.filter((g) => werkgruppe.Untergruppen.includes(g.Slug));
 ---
 
 <Layout
@@ -20,17 +23,17 @@ const { werkgruppe } = Astro.props;
   werkgruppeKennung={werkgruppe.Slug}
 >
   <main>
-    <nav class="print:hidden">
-      <ul class="flex flex-row flex-wrap">
-        <li><a class="text-blue-800 dark:text-blue-400" href="/">Startseite</a>&nbsp; / &nbsp;</li>
-        <li>
-          <a class="text-blue-800 dark:text-blue-400" href={`/${werkgruppe.Slug}`}>
-            {werkgruppe.Titel}</a
-          >
-        </li>
-      </ul>
-    </nav>
+    <Brotkrumen pfad={werkgruppe.Pfad} />
     <h2 class="text-lg md:text-2xl py-3">{werkgruppe.Titel}</h2>
+    {
+      untergruppen.length > 0 && (
+        <ul class="grid md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8" aria-label="Untergruppen">
+          {untergruppen.map((g) => (
+            <Card href={"/" + g.Slug} titel={g.Titel + " (" + g.Count + ")"} text="" bild={g.Titelbild} />
+          ))}
+        </ul>
+      )
+    }
     <div class="grid md:grid-cols-2 lg:grid-cols-4 gap-4">
       {
         werkgruppe &&
