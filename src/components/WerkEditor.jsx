@@ -477,14 +477,14 @@ function WerkEditor({ nutzer }) {
   });
   const treffer = alleTreffer.slice(0, 50);
 
-  const gruppenTitel = gruppen?.find(g => g.id === gruppe)?.titel;
+  const gruppenTitel = gruppen?.find(g => g.id === gruppe)?.name;   // mit den Gruppen darüber (#233)
   // Aus der Suche übernommen (#232): Sieht der Text aus wie eine Inv. Nr. (ein
   // Wort mit Ziffer, erlaubte Zeichen: INVNR_MUSTER), kommt er dorthin, sonst
   // in den Titel. Die Suche leert sich, sonst steht „keine Werke“ darunter.
   const gesucht = suche.trim();
   const alsInvNr = /\d/.test(gesucht) && INVNR_MUSTER.test(gesucht);
   // Nach einem Werk gleich das nächste (#240): die Inv. Nr. hochgezählt vorgeschlagen.
-  const gruppenName = gruppen?.find(g => g.id === gruppe)?.name ?? gruppe;   // mit den Gruppen darüber (#233)
+  const gruppenName = gruppenTitel ?? gruppe;
   const gruppeWaehlen = g => {
     if (!verlassen()) return;
     setGruppe(g); setWerk(undefined); setNeu(undefined); setSuche("");

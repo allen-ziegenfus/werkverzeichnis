@@ -15,7 +15,9 @@
  * Gruppen mit unbekannter Obergruppe oder in einem Kreis gehen nicht verloren:
  * Sie stehen oben; `melden(id, grund)` erfährt davon.
  */
-export function alsBaum(gruppen, melden = (_id, _grund) => {}) {
+export function alsBaum(ungeordnet, melden = (_id, _grund) => {}) {
+  // Zuerst ordnen: So löst jeder denselben Kreis gleich auf.
+  const gruppen = [...ungeordnet].sort((a, b) => a.reihenfolge - b.reihenfolge || a.id.localeCompare(b.id));
   const nach = new Map(gruppen.map(g => [g.id, g]));
   const eltern = new Map();
   for (const g of gruppen) {
@@ -34,7 +36,7 @@ export function alsBaum(gruppen, melden = (_id, _grund) => {}) {
   for (const g of gruppen) kinder.set(eltern.get(g.id), [...kinder.get(eltern.get(g.id)) ?? [], g]);
   const ergebnis = [];
   (function gehen(oben, pfad, titel) {
-    for (const g of (kinder.get(oben) ?? []).sort((a, b) => a.reihenfolge - b.reihenfolge || a.id.localeCompare(b.id))) {
+    for (const g of kinder.get(oben) ?? []) {
       const p = [...pfad, g.id], t = [...titel, g.titel];
       const x = { ...g, ebene: pfad.length, pfad: p, untere: [], name: t.join(" › ") };
       ergebnis.push(x);

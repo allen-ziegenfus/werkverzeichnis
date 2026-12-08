@@ -124,6 +124,8 @@ export default function Suche() {
   useEffect(() => {
     if (!geladen) return;
     const [vonJahr, bisJahr] = gewaehlteJahre;
+    // Aus den geladenen Daten, nicht aus der gemerkten Auswahl: Die kann älter sein (#233).
+    const mitUntergruppen = werkgruppen.find((w) => w.value === gewaehlteWerkgruppe.value)?.mit ?? [gewaehlteWerkgruppe.value];
     const gefiltert = eintraege.filter(
       (eintrag) =>
         (eintrag.Jahre.length == 0 ||
@@ -131,8 +133,7 @@ export default function Suche() {
             .length > 0) &&
         (bildVorhanden ? !eintrag.Thumbnail.includes("placeholder") : true) &&
         (gewaehlteWerkgruppe.value == "all" ||
-          // Samt Untergruppen (#233); eine gemerkte Auswahl von davor kennt sie nicht.
-          (gewaehlteWerkgruppe.mit ?? [gewaehlteWerkgruppe.value]).includes(eintrag.WerkgruppeSlug))
+          mitUntergruppen.includes(eintrag.WerkgruppeSlug))
     );
 
     let anzuzeigen = gefiltert;

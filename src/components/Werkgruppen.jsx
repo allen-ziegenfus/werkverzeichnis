@@ -57,16 +57,19 @@ function Werkgruppen({ kuenstlerId, ich, bearbeitbar }) {
 
   async function hinzufuegen() {
     setFehler(undefined);
-    const id = zuKennung(titel, 60);
-    const ref = doc(sammlung, id);
+    const kurz = zuKennung(titel, 60);
+    // Gleichnamige Untergruppen (Köln › Altstadt, Bonn › Altstadt): die zweite heißt bonn-altstadt (#233).
+    const lang = unter && `${unter}-${kurz}`.slice(0, 60).replace(/-+$/, "");
     const reihenfolge = Math.max(0, ...gruppen.map(g => g.reihenfolge)) + 1;
     try {
       await runTransaction(db, async tx => {
-        if ((await tx.get(ref)).exists()) throw new Error(`„${id}“ gibt es schon.`);
+        let id = kurz;
+        const gibtEs = async () => (await tx.get(doc(sammlung, id))).exists();
+        if (await gibtEs() && (!lang || (id = lang) && await gibtEs())) throw new Error(`„${id}“ gibt es schon.`);
         const neu = { titel: titel.trim(), kurztitel: null, reihenfolge, ...(unter && { obergruppe: unter }) };
         const eintrag = doc(verlauf);
         tx.set(eintrag, { werkgruppe: id, by: ich, at: serverTimestamp(), vorher: null, nachher: werkgruppenFassung(neu) });
-        tx.set(ref, { ...neu, updatedAt: serverTimestamp(), lastChange: eintrag.id });
+        tx.set(doc(sammlung, id), { ...neu, updatedAt: serverTimestamp(), lastChange: eintrag.id });
       });
       setTitel("");
       await laden();
@@ -150,7 +153,7 @@ function Werkgruppen({ kuenstlerId, ich, bearbeitbar }) {
               </td>
               <td>
                 <select className="border p-1 w-full min-w-32 max-w-60 bg-white disabled:bg-gray-100" disabled={!bearbeitbar}
-                        aria-label={`${g.titel} gehört zu`} value={g.pfad.at(-2) ?? ""}
+                        aria-label={`${g.name} gehört zu`} value={g.pfad.at(-2) ?? ""}
                         onChange={e => aendern(g, { obergruppe: e.target.value || null })}>
                   <option value="">– oben –</option>
                   {/* Nicht sie selbst und nichts darunter. */}
@@ -170,7 +173,7 @@ function Werkgruppen({ kuenstlerId, ich, bearbeitbar }) {
                     <label className={knopfKlein + " whitespace-nowrap" + (laedt || nichtGesetzt ? " opacity-40 cursor-not-allowed" : " cursor-pointer")}>
                       Hochladen…
                       <input type="file" className="sr-only" accept={BILDTYPEN} disabled={!!laedt || !!nichtGesetzt}
-                             aria-label={`Titelbild von ${g.titel} hochladen`}
+                             aria-label={`Titelbild von ${g.name} hochladen`}
                              onChange={e => { const d = e.target.files[0]; e.target.value = ""; if (d) titelbildHochladen(g, d); }} />
                     </label>
                   )}

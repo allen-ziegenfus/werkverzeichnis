@@ -207,7 +207,7 @@ const vorschauBildUrl = new URL(bild, kanonischeUrl);
                           ))}
                           {werkgruppe.untere.length > IM_MENUE && (
                             <li>
-                              <a class="px-2 text-sm underline" href={`/${werkgruppe.Slug}`}>alle {werkgruppe.untere.length}</a>
+                              <a class="px-2 text-sm underline" aria-label={`alle ${werkgruppe.untere.length} Untergruppen von ${werkgruppe.Titel}`} href={`/${werkgruppe.Slug}`}>alle {werkgruppe.untere.length}</a>
                             </li>
                           )}
                         </ul>
@@ -339,18 +339,18 @@ const vorschauBildUrl = new URL(bild, kanonischeUrl);
                 >
                   {
                     obereGruppen.map((werkgruppe) => (
-                      <div class="p-3 m-3 border-2 rounded-lg border-gray-400 hover:border-gray-600 dark:border-neutral-500 dark:hover:border-neutral-300 border-solid">
-                        <a class="cursor-pointer flex justify-center flex-wrap" href={`/${werkgruppe.Slug}`}>
+                      <div class="m-3 border-2 rounded-lg border-gray-400 hover:border-gray-600 dark:border-neutral-500 dark:hover:border-neutral-300 border-solid">
+                        <a class="p-3 cursor-pointer flex justify-center flex-wrap" href={`/${werkgruppe.Slug}`}>
                           <img src={werkgruppe.Thumbnail} class="h-[8vh]" />
                           <div class="text-center w-full">{werkgruppe.Titel}</div>
                         </a>
                         {werkgruppe.untere.length > 0 && (
-                          <ul class="mt-2 text-sm flex flex-wrap justify-center gap-x-3">
+                          <ul class="px-3 pb-3 text-sm flex flex-wrap justify-center gap-x-3">
                             {werkgruppe.untere.slice(0, IM_MENUE).map((u) => (
                               <li><a class="hover:underline" href={`/${u.Slug}`}>{u.Titel}</a></li>
                             ))}
                             {werkgruppe.untere.length > IM_MENUE && (
-                              <li><a class="underline" href={`/${werkgruppe.Slug}`}>alle {werkgruppe.untere.length}</a></li>
+                              <li><a class="underline" aria-label={`alle ${werkgruppe.untere.length} Untergruppen von ${werkgruppe.Titel}`} href={`/${werkgruppe.Slug}`}>alle {werkgruppe.untere.length}</a></li>
                             )}
                           </ul>
                         )}

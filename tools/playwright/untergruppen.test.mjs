@@ -13,8 +13,8 @@ test("Reihenfolge wie der Baum; zur Wahl steht nichts, was darunter liegt", asyn
   await expect(page.getByLabel(/^Titel von /)).toHaveCount(6);
   expect(await page.getByLabel(/^Titel von /).evaluateAll(f => f.map(x => x.value)))
     .toEqual(["Objekte", "Film- und Videoarbeiten", "Städte", "Köln", "Altstadt", "Bonn"]);
-  await expect(gehoertZu(page, "Köln")).toHaveValue("staedte");
-  expect(await gehoertZu(page, "Köln").locator("option").allTextContents())
+  await expect(gehoertZu(page, "Städte › Köln")).toHaveValue("staedte");
+  expect(await gehoertZu(page, "Städte › Köln").locator("option").allTextContents())
     .toEqual(["– oben –", "Objekte", "Film- und Videoarbeiten", "Städte", "Städte › Bonn"]);
 });
 
@@ -29,7 +29,7 @@ test("Umordnen und wieder nach oben, je mit Verlaufseintrag", async ({ verwaltun
   expect(e.vorher).not.toHaveProperty("obergruppe");
   expect(e.nachher.obergruppe).toBe("bonn");
 
-  await gehoertZu(page, "Objekte").selectOption("");
+  await gehoertZu(page, "Städte › Bonn › Objekte").selectOption("");
   await expect(page.getByLabel("Titel von Objekte", { exact: true })).toBeVisible();
   d = await daten(page);
   g = d[G + "objekte"];
@@ -74,6 +74,45 @@ test("Werke: Liste eingerückt, Brotkrumen mit dem ganzen Pfad", async ({ verwal
 test("Auf dem Handy scrollt nur die Tabelle, nicht die Seite", async ({ page, verwaltung }) => {
   await page.setViewportSize({ width: 390, height: 760 });
   await verwaltung(SEITE);
-  await expect(gehoertZu(page, "Köln")).toBeVisible();
+  await expect(gehoertZu(page, "Städte › Köln")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
+
+test("Gleichnamige Untergruppe unter einer anderen Gruppe: eigene Kennung", async ({ verwaltung }) => {
+  const page = await verwaltung(SEITE);
+  const anlegen = async () => {
+    await page.getByPlaceholder("Neue Werkgruppe").fill("Altstadt");
+    await page.getByRole("button", { name: "Hinzufügen" }).click();
+  };
+  await anlegen();   // oben: kein Zusatz möglich
+  await expect(page.getByText("„altstadt“ gibt es schon.")).toBeVisible();
+  await page.getByLabel("Neue Werkgruppe gehört zu").selectOption("bonn");
+  await anlegen();
+  await expect(page.getByLabel("Titel von Städte › Bonn › Altstadt")).toBeVisible();
+  expect((await daten(page))[G + "bonn-altstadt"]).toMatchObject({ titel: "Altstadt", obergruppe: "bonn" });
+  await anlegen();
+  await expect(page.getByText("„bonn-altstadt“ gibt es schon.")).toBeVisible();
+});
+
+test("Zurücknehmen stellt getauschte Ober- und Untergruppe wieder her", async ({ verwaltung }) => {
+  const t = std => ({ __ms: Date.UTC(2026, 10, 1, std) });
+  const fassung = (titel, reihenfolge, obergruppe) => ({ titel, kurztitel: null, reihenfolge, cover: null, ...(obergruppe && { obergruppe }) });
+  const page = await verwaltung("/verwaltung/verlauf/", { daten: d => {
+    // Köln stand unter Städte; erst Köln nach oben, dann Städte unter Köln, dann veröffentlicht.
+    Object.assign(d[G + "koeln"], { obergruppe: null, updatedAt: t(2), lastChange: "v1" });
+    Object.assign(d[G + "staedte"], { obergruppe: "koeln", updatedAt: t(3), lastChange: "v2" });
+    const v = "artists/k/werkgruppenverlauf/";
+    d[v + "v1"] = { werkgruppe: "koeln", by: "a", at: t(2), vorher: fassung("Köln", 1, "staedte"), nachher: fassung("Köln", 1) };
+    d[v + "v2"] = { werkgruppe: "staedte", by: "a", at: t(3), vorher: fassung("Städte", 3), nachher: fassung("Städte", 3, "koeln") };
+    const p = "artists/k/veroeffentlichungen/";
+    d[p + "p2"] = { von: "a", status: "fertig", buildId: "b2", angefordert: t(4), gelesen: t(4) };
+    d[p + "p1"] = { von: "a", status: "fertig", buildId: "b1", angefordert: t(1), gelesen: t(1) };
+  } });
+  page.on("dialog", d => d.accept());
+  await page.getByRole("button", { name: /Was ging online/ }).first().click();
+  await page.getByRole("button", { name: "Zurücknehmen" }).click();
+  await expect(page.getByText(/^2 zurückgesetzt\. Online/)).toBeVisible();
+  const d = await daten(page);
+  expect(d[G + "koeln"].obergruppe).toBe("staedte");
+  expect(d[G + "staedte"].obergruppe).toBeNull();
 });

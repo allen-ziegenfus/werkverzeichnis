@@ -203,9 +203,11 @@ function nettoFassungen(eintraege, schluessel) {
  * Setzt die netto geänderten Felder einer Werkgruppe bzw. der Einstellungen
  * auf den Wert davor zurück, mit Verlaufseintrag; Felder, die sich inzwischen
  * noch einmal geändert haben, bleiben. Eine angelegte Werkgruppe bleibt (Löschen
- * geht noch nicht). Gibt zurück, ob etwas zurückgesetzt ist.
+ * geht noch nicht). Gibt zurück, ob etwas zurückgesetzt ist, oder "kreis" (und
+ * schreibt nichts), wenn die frühere Obergruppe jetzt unter dieser steht (#233);
+ * mit `ohnePlatz` setzt es dann nur die übrigen Felder zurück.
  */
-async function werkgruppeZuruecksetzen(kuenstlerId, ich, g) {
+async function werkgruppeZuruecksetzen(kuenstlerId, ich, g, ohnePlatz) {
   const ref = doc(db, "artists", kuenstlerId, "werkgruppen", g.id);
   return runTransaction(db, async tx => {
     const ist = werkgruppenFassung((await tx.get(ref)).data());
@@ -213,8 +215,10 @@ async function werkgruppeZuruecksetzen(kuenstlerId, ich, g) {
     const zurueck = g.felder.filter(k => (ist[k] ?? null) === (g.nachher[k] ?? null));
     if (!zurueck.length) return false;
     const werte = Object.fromEntries(zurueck.map(k => [k, g.vorher[k] ?? null]));
-    // Inzwischen umgeordnet (#233): Die frühere Obergruppe steht jetzt unter dieser; dann bleibt der Platz.
-    if (werte.obergruppe && await imKreis(tx, g.id, werte.obergruppe)) delete werte.obergruppe;
+    if (werte.obergruppe && await imKreis(tx, g.id, werte.obergruppe)) {
+      if (!ohnePlatz) return "kreis";
+      delete werte.obergruppe;
+    }
     if (!Object.keys(werte).length) return false;
     const eintrag = doc(collection(db, "artists", kuenstlerId, "werkgruppenverlauf"));
     tx.set(eintrag, { werkgruppe: g.id, by: ich, at: serverTimestamp(), vorher: ist, nachher: werkgruppenFassung({ ...ist, ...werte }) });
@@ -308,8 +312,16 @@ function Inhalt({ kuenstlerId, ich, von, bis, darf }) {
       for (const s of seiten) {
         if (await seiteZuruecksetzen(kuenstlerId, ich, s)) zurueck++; else geblieben++;
       }
-      for (const g of werkgruppen) {
-        if (await werkgruppeZuruecksetzen(kuenstlerId, ich, g)) zurueck++; else geblieben++;
+      // Ober- und Untergruppe getauscht (#233): Die eine kann erst zurück, wenn die andere
+      // es ist. Darum wiederholen, bis ein Durchgang nichts mehr bringt.
+      for (let offen = werkgruppen, letzter = false; offen.length;) {
+        const kreis = [];
+        for (const g of offen) {
+          const r = await werkgruppeZuruecksetzen(kuenstlerId, ich, g, letzter);
+          if (r === "kreis") kreis.push(g); else if (r) zurueck++; else geblieben++;
+        }
+        letzter = kreis.length === offen.length;
+        offen = kreis;
       }
       if (einstellungen) {
         if (await einstellungenZuruecksetzen(kuenstlerId, ich, a.einstellungen)) zurueck++; else geblieben++;

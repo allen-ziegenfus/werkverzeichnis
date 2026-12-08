@@ -11,7 +11,7 @@ import { Vorschaubild } from "./BildVorschau.jsx";
  *   hat keinen Link. Der Link nimmt die veröffentlichte Werkgruppe:
  *   Ein verschobenes oder ausgeblendetes Werk bleibt bis zum nächsten
  *   Veröffentlichen dort.
- * - gruppen: die Werkgruppen ({ id, titel }), für „noch unter …“.
+ * - gruppen: die Werkgruppen ({ id, name }), für „noch unter …“.
  * - jahr: Name des Felds Jahr aus der Feldliste (#257); ohne (archiviert) keine Spalte.
  */
 export default function WerkTabelle({ werke, veroeffentlicht, gruppen, jahr = "Jahr", onOeffnen, onVerlauf }) {
@@ -30,7 +30,7 @@ export default function WerkTabelle({ werke, veroeffentlicht, gruppen, jahr = "J
         {werke.map(w => {
           const online = veroeffentlicht?.get(w.id);
           const verschoben = online && online.gruppe !== w.data.werkgruppe;
-          const alteGruppe = verschoben && (gruppen?.find(g => g.id === online.gruppe)?.titel ?? online.gruppe);
+          const alteGruppe = verschoben && (gruppen?.find(g => g.id === online.gruppe)?.name ?? online.gruppe);
           const website = online
             ? { text: "Auf der Website ansehen", href: `/${online.gruppe}/${w.id}/`,
                 zusatz: w.data.ausgeblendet ? "ausgeblendet, beim nächsten Veröffentlichen weg"

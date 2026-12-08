@@ -34,7 +34,7 @@ export default function ImportSchreiben({ t, zuordnung, felder, gruppen, nutzer,
   const abbrechen = useRef(false);
   const plan = geprueft?.fuer === fuer && geprueft.t === t ? geprueft.plan : undefined;
   const name = new Map(zieleVon(felder).map(z => [z.ziel, z.name]));
-  const gruppenTitel = new Map(gruppen.map(g => [g.id, g.titel]));
+  const gruppenTitel = new Map(gruppen.map(g => [g.id, g.name]));
   const schreibt = lauf && !lauf.ende;
   useUngespeichert(!!schreibt);   // Verlassen mitten im Lauf: nachfragen
 

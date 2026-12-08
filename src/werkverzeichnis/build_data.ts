@@ -106,11 +106,11 @@ const probleme: string[] = [];
 // Was auffällt, aber den Build nicht aufhält (auch nicht mit STRICT, #182).
 const hinweise: string[] = [];
 
-/** Der Freitext „Werkgruppe“ als Art (#189), außer er wiederholt nur den Namen der Werkgruppe. */
-function art(text: string | undefined, gruppe: { titel: string; kurztitel?: string }) {
+/** Der Freitext „Werkgruppe“ als Art (#189), außer er wiederholt nur den Namen der Werkgruppe oder einer darüber. */
+function art(text: string | undefined, pfad: { titel: string; kurztitel?: string }[]) {
   const t = text?.trim();
   const klein = (s?: string) => s?.trim().toLocaleLowerCase("de");
-  return !t || [gruppe.titel, gruppe.kurztitel].some(n => klein(n) === klein(t)) ? undefined : t;
+  return !t || pfad.flatMap(g => [g.titel, g.kurztitel]).some(n => klein(n) === klein(t)) ? undefined : t;
 }
 
 async function bauen() {
@@ -139,8 +139,9 @@ async function bauen() {
   // Gleichstand nach Slug entschieden, damit die Reihenfolge nie von der Lesereihenfolge abhängt.
   const nachSlug = (a: { slug: string }, b: { slug: string }) => a.slug.localeCompare(b.slug);
   // Jede Werkgruppe vor ihren Untergruppen (#233); in dieser Reihenfolge blättert man auch durch die Werke.
+  // Ein Kreis hält das Veröffentlichen nicht auf: Es fehlt nichts, die Gruppe steht nur oben.
   const gruppen = alsBaum(katalog.werkgruppen.map(g => ({ ...g, id: g.slug })),
-    (id: string, grund: string) => probleme.push(`Werkgruppe ${id}: ${grund}, sie steht jetzt oben`));
+    (id: string, grund: string) => hinweise.push(`Werkgruppe ${id}: ${grund}, sie steht oben`));
   const vorschaubild = (b: Bild) => b.video ? "/placeholder.png" : b.klein ?? b.src;
 
   const werkgruppen: any[] = [];
@@ -156,6 +157,7 @@ async function bauen() {
       hinweise.push(`Werkgruppe ${gruppe.slug}: alle Werke ausgeblendet, sie steht leer da`);
     }
     const eintraege: any[] = [];
+    const pfad = gruppen.filter(g => gruppe.pfad.includes(g.slug));   // sie selbst und die Gruppen darüber
 
     for (const werk of werke) {
       // Die eigenen Bildpfade des Werks, in Reihenfolge; das erste ist das Vorschaubild.
@@ -182,12 +184,12 @@ async function bauen() {
         // „Werkgruppe“ ist oft eine Gattung (Luminogramm, Polaroid …); er steht als
         // „Art“ da, wenn er nicht nur den Namen wiederholt.
         Werkgruppe: gruppe.titel,
-        Art: art(werte.Werkgruppe, gruppe),
+        Art: art(werte.Werkgruppe, pfad),
         // Was die Werkseite unter Eigenschaften zeigt, mit Namen aus der Feldliste.
         Eigenschaften: oeffentlich
           // Feld: der Schlüssel, für das Bearbeiten auf der Seite (#337); „Art“ ist abgeleitet, ohne.
           .map(f => f.schluessel === "Werkgruppe"
-            ? { Name: f.name, Wert: art(werte.Werkgruppe, gruppe) }
+            ? { Name: f.name, Wert: art(werte.Werkgruppe, pfad) }
             : { Name: f.name, Wert: werte[f.schluessel], Feld: f.schluessel })
           .filter(e => e.Wert !== undefined),
         Bilder: bilder,
