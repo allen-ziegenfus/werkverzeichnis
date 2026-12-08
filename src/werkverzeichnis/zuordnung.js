@@ -51,15 +51,17 @@ export function vorschlagen(spalten, felder) {
 
 /**
  * Zum Finden der Werkgruppe einer Zelle: Funktion Wert → Kennung oder
- * undefined, nach Kennung, dann Titel, dann ganzem Pfad („Städte › Köln“, #233), dann
+ * undefined, nach Kennung oder Titel, dann ganzem Pfad („Städte › Köln“, #233), dann
  * Kurztitel (vergleichbar). Passt ein Titel oder Kurztitel zu mehreren Werkgruppen, gilt er als unbekannt,
  * statt still die erste zu nehmen.
  */
 export function gruppenFinder(gruppen) {
   const nach = new Map();
-  for (const art of ["id", "titel", "name", "kurztitel"]) {
+  // Kennung und Titel zusammen: Von zwei Gruppen „Altstadt“ hat nur die erste die Kennung
+  // altstadt; der Titel meint trotzdem nicht sie (#233).
+  for (const arten of [["id", "titel"], ["name"], ["kurztitel"]]) {
     const stufe = new Map();
-    for (const g of gruppen) {
+    for (const g of gruppen) for (const art of arten) {
       const v = vergleichbar(g[art]);
       if (v && !nach.has(v)) stufe.set(v, stufe.has(v) && stufe.get(v) !== g.id ? null : g.id);
     }

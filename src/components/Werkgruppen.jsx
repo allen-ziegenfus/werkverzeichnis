@@ -37,6 +37,7 @@ function Werkgruppen({ kuenstlerId, ich, bearbeitbar }) {
   const { data: gruppen, error: ladefehler } = useWerkgruppen();
   const [titel, setTitel] = useState("");
   const [unter, setUnter] = useState("");               // Obergruppe der neuen Werkgruppe; bleibt für die nächste
+  const [legtAn, setLegtAn] = useState(false);
   const [laedt, setLaedt] = useState();                 // { id, name, anteil }; bis das cover gespeichert ist
   const [nichtGesetzt, setNichtGesetzt] = useState();   // hochgeladen, aber cover nicht gespeichert: { g, pfad }
   // Neue Werkgruppe eingetippt, aber nicht hinzugefügt (#324); Titelbild lädt oder ist noch nicht gespeichert (#380).
@@ -56,7 +57,7 @@ function Werkgruppen({ kuenstlerId, ich, bearbeitbar }) {
   const [hinweis, setHinweis] = useState();
 
   async function hinzufuegen() {
-    setFehler(undefined);
+    setFehler(undefined); setLegtAn(true);
     const kurz = zuKennung(titel, 60);
     // Gleichnamige Untergruppen (Köln › Altstadt, Bonn › Altstadt): die zweite heißt bonn-altstadt (#233).
     const lang = unter && `${unter}-${kurz}`.slice(0, 60).replace(/-+$/, "");
@@ -64,8 +65,12 @@ function Werkgruppen({ kuenstlerId, ich, bearbeitbar }) {
     try {
       await runTransaction(db, async tx => {
         let id = kurz;
-        const gibtEs = async () => (await tx.get(doc(sammlung, id))).exists();
-        if (await gibtEs() && (!lang || (id = lang) && await gibtEs())) throw new Error(`„${id}“ gibt es schon.`);
+        const da = (await tx.get(doc(sammlung, id))).data();
+        // Ausweichen nur, wenn die andere woanders steht; sonst ist es dieselbe noch einmal (Doppelklick).
+        if (da && lang && ((da.obergruppe ?? "") !== unter || zuKennung(da.titel, 60) !== kurz)) {
+          id = lang;
+          if ((await tx.get(doc(sammlung, id))).exists()) throw new Error(`„${id}“ gibt es schon.`);
+        } else if (da) throw new Error(`„${id}“ gibt es schon.`);
         const neu = { titel: titel.trim(), kurztitel: null, reihenfolge, ...(unter && { obergruppe: unter }) };
         const eintrag = doc(verlauf);
         tx.set(eintrag, { werkgruppe: id, by: ich, at: serverTimestamp(), vorher: null, nachher: werkgruppenFassung(neu) });
@@ -75,6 +80,8 @@ function Werkgruppen({ kuenstlerId, ich, bearbeitbar }) {
       await laden();
     } catch (e) {
       setFehler(meldung(e));
+    } finally {
+      setLegtAn(false);
     }
   }
 
@@ -196,7 +203,7 @@ function Werkgruppen({ kuenstlerId, ich, bearbeitbar }) {
               <option value="">– oben –</option>
               {gruppen?.map(g => <option key={g.id} value={g.id}>unter {g.name}</option>)}
             </select>
-            <button className={hauptknopf} disabled={!gruppen || !zuKennung(titel, 60)} onClick={hinzufuegen}>Hinzufügen</button>
+            <button className={hauptknopf} disabled={!gruppen || legtAn || !zuKennung(titel, 60)} onClick={hinzufuegen}>Hinzufügen</button>
           </div>
         </>
       )}

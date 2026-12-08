@@ -3,6 +3,8 @@
  * Städte › Bonn, dazu Objekte und Film- und Videoarbeiten oben.
  */
 import { test, expect, daten } from "./vorlage.mjs";
+import { alsBaum } from "../../src/werkverzeichnis/baum.js";
+import { gruppenFinder } from "../../src/werkverzeichnis/zuordnung.js";
 
 const SEITE = "/verwaltung/werkgruppen/";
 const gehoertZu = (page, titel) => page.getByLabel(`${titel} gehört zu`, { exact: true });
@@ -86,6 +88,10 @@ test("Gleichnamige Untergruppe unter einer anderen Gruppe: eigene Kennung", asyn
   };
   await anlegen();   // oben: kein Zusatz möglich
   await expect(page.getByText("„altstadt“ gibt es schon.")).toBeVisible();
+  await page.getByLabel("Neue Werkgruppe gehört zu").selectOption("koeln");
+  await anlegen();   // dieselbe noch einmal
+  await expect(page.getByText("„altstadt“ gibt es schon.")).toBeVisible();
+  expect((await daten(page))[G + "koeln-altstadt"]).toBeUndefined();
   await page.getByLabel("Neue Werkgruppe gehört zu").selectOption("bonn");
   await anlegen();
   await expect(page.getByLabel("Titel von Städte › Bonn › Altstadt")).toBeVisible();
@@ -115,4 +121,14 @@ test("Zurücknehmen stellt getauschte Ober- und Untergruppe wieder her", async (
   const d = await daten(page);
   expect(d[G + "koeln"].obergruppe).toBe("staedte");
   expect(d[G + "staedte"].obergruppe).toBeNull();
+});
+
+test("Import: ein Titel, den zwei Gruppen haben, gilt als unbekannt", () => {
+  const g = (id, titel, obergruppe) => ({ id, titel, reihenfolge: 1, obergruppe });
+  const finden = gruppenFinder(alsBaum([g("koeln", "Köln"), g("bonn", "Bonn"), g("altstadt", "Altstadt", "koeln"), g("bonn-altstadt", "Altstadt", "bonn")]));
+  expect(finden("Altstadt")).toBeUndefined();
+  expect(finden("Bonn › Altstadt")).toBe("bonn-altstadt");
+  expect(finden("Köln › Altstadt")).toBe("altstadt");
+  expect(finden("altstadt")).toBe("altstadt");   // genau die Kennung
+  expect(finden("Köln")).toBe("koeln");
 });
