@@ -133,7 +133,7 @@ service cloud.firestore {
     function gueltigeWerkgruppe(d) {
       // cover: Pfad des Titelbilds in Cloud Storage.
       // updatedAt: damit Veröffentlichen die Änderung als offen zählt.
-      return d.keys().hasOnly(["titel", "kurztitel", "reihenfolge", "cover", "updatedAt", "lastChange"])
+      return d.keys().hasOnly(["titel", "kurztitel", "reihenfolge", "cover", "obergruppe", "updatedAt", "lastChange"])
         && d.titel is string && d.titel.size() > 0
         && (d.get("kurztitel", null) == null || d.kurztitel is string)
         && d.reihenfolge is int
@@ -142,9 +142,23 @@ service cloud.firestore {
         && d.updatedAt == request.time;
     }
 
+    // Die Gruppe darüber (#233) muss es geben und eine andere sein. Längere Kreise
+    // (A unter B unter A) verhindert die Verwaltung (werkgruppeSchreiben.js); der
+    // Build meldet sie und stellt die Gruppe nach oben (baum.js).
+    function gueltigeObergruppe(kuenstler, werkgruppe, d) {
+      return d.get("obergruppe", null) == null
+        || (d.obergruppe is string && d.obergruppe != werkgruppe
+            && d.obergruppe.matches("^[a-z0-9][a-z0-9-]{0,59}$")
+            && exists(/databases/$(database)/documents/artists/$(kuenstler)/werkgruppen/$(d.obergruppe)));
+    }
+
+    // Ohne Obergruppe wie vor #233, damit auch Code von davor weiter speichern kann.
     function werkgruppenFassung(d) {
-      return { "titel": d.titel, "kurztitel": d.get("kurztitel", null), "reihenfolge": d.reihenfolge,
-               "cover": d.get("cover", null) };
+      return d.get("obergruppe", null) == null
+        ? { "titel": d.titel, "kurztitel": d.get("kurztitel", null), "reihenfolge": d.reihenfolge,
+            "cover": d.get("cover", null) }
+        : { "titel": d.titel, "kurztitel": d.get("kurztitel", null), "reihenfolge": d.reihenfolge,
+            "cover": d.get("cover", null), "obergruppe": d.obergruppe };
     }
 
     function werkgruppenverlauf(kuenstler, eintrag) {
@@ -163,8 +177,10 @@ service cloud.firestore {
       allow create: if darf(kuenstler, "werkgruppen.bearbeiten")
         && werkgruppe.matches("^[a-z0-9][a-z0-9-]{0,59}$")
         && gueltigeWerkgruppe(request.resource.data)
+        && gueltigeObergruppe(kuenstler, werkgruppe, request.resource.data)
         && werkgruppeMitVerlauf(kuenstler, werkgruppe, request.resource.data);
       allow update: if darf(kuenstler, "werkgruppen.bearbeiten") && gueltigeWerkgruppe(request.resource.data)
+        && gueltigeObergruppe(kuenstler, werkgruppe, request.resource.data)
         && neuerEintrag(request.resource.data, resource.data)
         && werkgruppeMitVerlauf(kuenstler, werkgruppe, request.resource.data);
       // Noch nicht: Ihre Werke stünden ohne Werkgruppe da.

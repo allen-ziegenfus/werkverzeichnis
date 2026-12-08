@@ -2,7 +2,9 @@
 import einstellungen from "../../public/site.json";
 import Layout from "../layouts/Layout.astro";
 import Card from "../components/Card.astro";
-import werkgruppen from "../../public/werkgruppen.json";
+import alleWerkgruppen from "../../public/werkgruppen.json";
+// Nur die oberen; Untergruppen stehen auf ihren Seiten (#233).
+const werkgruppen = alleWerkgruppen.filter((g) => g.Ebene === 0);
 ---
 
 <Layout titel={einstellungen.websiteTitel} bild={werkgruppen[0]?.Thumbnail}>

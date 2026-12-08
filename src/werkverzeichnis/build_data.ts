@@ -18,6 +18,7 @@ import * as fs from "fs";
 import { marked } from "marked";
 import { firestoreKatalog, werteVon, type Katalog, type Medium, type Werk } from "./catalog.js";
 import { felderVon } from "./felder.js";
+import { alsBaum } from "./baum.js";
 
 // AUSGABE: anderes Verzeichnis, für die Prüfung ohne Feldliste (tools/testdaten/pruefen.mjs, #322).
 const PUBLIC = process.env.AUSGABE ?? "./public";
@@ -105,11 +106,11 @@ const probleme: string[] = [];
 // Was auffällt, aber den Build nicht aufhält (auch nicht mit STRICT, #182).
 const hinweise: string[] = [];
 
-/** Der Freitext „Werkgruppe“ als Art (#189), außer er wiederholt nur den Namen der Werkgruppe. */
-function art(text: string | undefined, gruppe: { titel: string; kurztitel?: string }) {
+/** Der Freitext „Werkgruppe“ als Art (#189), außer er wiederholt nur den Namen der Werkgruppe oder einer darüber. */
+function art(text: string | undefined, pfad: { titel: string; kurztitel?: string }[]) {
   const t = text?.trim();
   const klein = (s?: string) => s?.trim().toLocaleLowerCase("de");
-  return !t || [gruppe.titel, gruppe.kurztitel].some(n => klein(n) === klein(t)) ? undefined : t;
+  return !t || pfad.flatMap(g => [g.titel, g.kurztitel]).some(n => klein(n) === klein(t)) ? undefined : t;
 }
 
 async function bauen() {
@@ -137,10 +138,14 @@ async function bauen() {
 
   // Gleichstand nach Slug entschieden, damit die Reihenfolge nie von der Lesereihenfolge abhängt.
   const nachSlug = (a: { slug: string }, b: { slug: string }) => a.slug.localeCompare(b.slug);
-  const gruppen = [...katalog.werkgruppen].sort((a, b) => a.reihenfolge - b.reihenfolge || nachSlug(a, b));
+  // Jede Werkgruppe vor ihren Untergruppen (#233); in dieser Reihenfolge blättert man auch durch die Werke.
+  // Ein Kreis hält das Veröffentlichen nicht auf: Es fehlt nichts, die Gruppe steht nur oben.
+  const gruppen = alsBaum(katalog.werkgruppen.map(g => ({ ...g, id: g.slug })),
+    (id: string, grund: string) => hinweise.push(`Werkgruppe ${id}: ${grund}, sie steht oben`));
   const vorschaubild = (b: Bild) => b.video ? "/placeholder.png" : b.klein ?? b.src;
 
-  const werkgruppen = [];
+  const werkgruppen: any[] = [];
+  const eintraegeJe = new Map<string, any[]>();   // die eigenen Werke je Werkgruppe
   const suchMetadaten = {
     MinYear: Number.MAX_VALUE, MaxYear: Number.MIN_VALUE,
     Werkgruppen: [] as any[], InvNrs: [] as string[],
@@ -148,10 +153,11 @@ async function bauen() {
 
   for (const gruppe of gruppen) {
     const werke = sichtbar.filter(w => w.werkgruppe === gruppe.slug);
-    if (!werke.length && ausgeblendet.some(w => w.werkgruppe === gruppe.slug)) {
+    if (!werke.length && !gruppe.untere.length && ausgeblendet.some(w => w.werkgruppe === gruppe.slug)) {
       hinweise.push(`Werkgruppe ${gruppe.slug}: alle Werke ausgeblendet, sie steht leer da`);
     }
-    const eintraege = [];
+    const eintraege: any[] = [];
+    const pfad = gruppen.filter(g => gruppe.pfad.includes(g.slug));   // sie selbst und die Gruppen darüber
 
     for (const werk of werke) {
       // Die eigenen Bildpfade des Werks, in Reihenfolge; das erste ist das Vorschaubild.
@@ -178,12 +184,12 @@ async function bauen() {
         // „Werkgruppe“ ist oft eine Gattung (Luminogramm, Polaroid …); er steht als
         // „Art“ da, wenn er nicht nur den Namen wiederholt.
         Werkgruppe: gruppe.titel,
-        Art: art(werte.Werkgruppe, gruppe),
+        Art: art(werte.Werkgruppe, pfad),
         // Was die Werkseite unter Eigenschaften zeigt, mit Namen aus der Feldliste.
         Eigenschaften: oeffentlich
           // Feld: der Schlüssel, für das Bearbeiten auf der Seite (#337); „Art“ ist abgeleitet, ohne.
           .map(f => f.schluessel === "Werkgruppe"
-            ? { Name: f.name, Wert: art(werte.Werkgruppe, gruppe) }
+            ? { Name: f.name, Wert: art(werte.Werkgruppe, pfad) }
             : { Name: f.name, Wert: werte[f.schluessel], Feld: f.schluessel })
           .filter(e => e.Wert !== undefined),
         Bilder: bilder,
@@ -195,9 +201,18 @@ async function bauen() {
       Number(a.InventoryNumber) - Number(b.InventoryNumber) || a.Slug.localeCompare(b.Slug));
     suchMetadaten.InvNrs.push(...eintraege.map(e => e.InvNr));
 
-    // Ohne Titelbild das erste Bild der Werkgruppe, sonst der Platzhalter (#182):
+    eintraegeJe.set(gruppe.slug, eintraege);
+  }
+
+  for (const gruppe of gruppen) {
+    const eintraege = eintraegeJe.get(gruppe.slug)!;
+    // Sie selbst und alles darunter, in der Reihenfolge des Baums (#233).
+    const mitUnteren = gruppen.filter(g => g.pfad.includes(gruppe.slug)).map(g => g.slug);
+    const alle = mitUnteren.flatMap(s => eintraegeJe.get(s)!);
+
+    // Ohne Titelbild das erste Bild der Werkgruppe oder ihrer Untergruppen, sonst der Platzhalter (#182):
     // Titelbilder lädt die Seite Werkgruppen hoch (#380); ältere stammen aus dem Import.
-    const erstesBild = eintraege.map(e => e.Bilder[0]).find(b => b !== PLATZHALTER && !b.video);
+    const erstesBild = alle.map(e => e.Bilder[0]).find(b => b !== PLATZHALTER && !b.video);
     // Ein Titelbild aus einem ausgeblendeten Werk zeigt die Website nicht.
     const coverAusgeblendet = !!gruppe.cover && ausgeblendet.some(w => w.images?.includes(gruppe.cover!));
     if (coverAusgeblendet) hinweise.push(`Werkgruppe ${gruppe.slug}: Titelbild gehört zu einem ausgeblendeten Werk, nehme ${erstesBild ? "das erste Werk" : "den Platzhalter"}`);
@@ -209,13 +224,20 @@ async function bauen() {
       Slug: gruppe.slug,
       Thumbnail: vorschaubild(titelbild),
       Titelbild: titelbild,
-      Count: eintraege.length,
+      // Mit den Werken der Untergruppen; Records sind nur die eigenen.
+      Count: alle.length,
+      Ebene: gruppe.ebene,
+      // Von oben bis zu ihr selbst, für die Brotkrumen.
+      Pfad: gruppe.pfad.map((s: string) => ({ Slug: s, Titel: gruppen.find(g => g.slug === s)!.titel })),
+      Untergruppen: gruppe.untere,
       Records: eintraege,
       Reihenfolge: gruppe.reihenfolge,
       Kurztitel: gruppe.kurztitel,
     });
     suchMetadaten.Werkgruppen.push({
-      WerkgruppenSlug: gruppe.slug, WerkgruppenTitel: gruppe.titel,
+      WerkgruppenSlug: gruppe.slug, WerkgruppenTitel: gruppe.name,
+      // Der Filter der Suche schließt die Untergruppen ein.
+      MitUntergruppen: mitUnteren,
     });
     console.log(`  ${gruppe.slug.padEnd(22)} ${eintraege.length} works`);
   }

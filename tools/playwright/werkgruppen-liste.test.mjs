@@ -8,7 +8,7 @@ const krumen = page => page.getByRole("navigation", { name: "Brotkrumen" });
 
 test("Liste der Werkgruppen mit Zahl der Werke, Klick zeigt die Werke", async ({ verwaltung }) => {
   const page = await verwaltung("/verwaltung/werke/");
-  await expect(liste(page).getByRole("button")).toHaveCount(2);
+  await expect(liste(page).getByRole("button")).toHaveCount(6);
   // Objekte: OB1, OB2 A/B, OB3 und das ausgeblendete OB4.
   await expect(liste(page).getByRole("button", { name: /Objekte/ })).toContainText("4 Werke");
   await expect(liste(page).getByRole("button", { name: /Film- und Videoarbeiten/ })).toContainText("1 Werk");

@@ -1,5 +1,6 @@
 ---
 import einstellungen from "../../../public/site.json";
+import Brotkrumen from "../../components/Brotkrumen.astro";
 import Layout from "../../layouts/Layout.astro";
 import Bildbetrachter from "../../components/ImageViewer.jsx";
 import { Eigenschaft, EigenschaftMitLink } from "../../components/Eigenschaft";
@@ -13,7 +14,7 @@ export async function getStaticPaths() {
       werke.push({
         workSlug: eintrag.Slug,
         slug: werkgruppe.Slug,
-        titel: werkgruppe.Titel,
+        pfad: werkgruppe.Pfad,
         werk: eintrag,
       });
     }
@@ -27,7 +28,7 @@ export async function getStaticPaths() {
       werk: w.werk,
       slug: w.slug,
       workSlug: w.workSlug,
-      titel: w.titel,
+      pfad: w.pfad,
       vorher:
         index > 0
           ? `/${alle[index - 1].slug}/${alle[index - 1].workSlug}`
@@ -39,7 +40,7 @@ export async function getStaticPaths() {
     },
   }));
 }
-const { werk, slug, workSlug, titel, nachher, vorher } = Astro.props;
+const { werk, slug, workSlug, pfad, nachher, vorher } = Astro.props;
 ---
 
 <Layout
@@ -49,17 +50,7 @@ const { werk, slug, workSlug, titel, nachher, vorher } = Astro.props;
   werkKennung={workSlug}
 >
   <SuchNavigation client:only />
-  <nav class="print:hidden">
-    <ul class="flex flex-row flex-wrap">
-      <li><a class="text-blue-800 dark:text-blue-400" href="/">Startseite</a>&nbsp; / &nbsp;</li>
-      <li>
-        <a class="text-blue-800 dark:text-blue-400" href={`/${slug}`}> {titel}</a>&nbsp; / &nbsp;
-      </li>
-      <li>
-        <a class="text-blue-800 dark:text-blue-400" href={`/${slug}/${workSlug}`}>{werk.InvNr}</a>
-      </li>
-    </ul>
-  </nav>
+  <Brotkrumen pfad={pfad} werk={{ href: `/${slug}/${workSlug}`, text: werk.InvNr }} />
 
   <h2 class="md:hidden text-lg md:text-2xl py-3"><span data-feld="Titel">{werk.Titel}</span></h2>
   <main class="flex flex-col-reverse lg:flex-row print:flex-row">

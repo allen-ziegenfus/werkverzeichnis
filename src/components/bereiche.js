@@ -7,7 +7,7 @@ export const BEREICHE = [
     berechtigung: "werke.bearbeiten" },
   { pfad: "/verwaltung/import/", titel: "Import", text: "Werke aus einer Tabelle (CSV, XLS, XLSX) übernehmen",
     berechtigung: "werke.bearbeiten" },
-  { pfad: "/verwaltung/werkgruppen/", titel: "Werkgruppen", text: "Titel, Kurztitel und Reihenfolge",
+  { pfad: "/verwaltung/werkgruppen/", titel: "Werkgruppen", text: "Titel, Untergruppen und Reihenfolge",
     berechtigung: "werkgruppen.bearbeiten" },
   { pfad: "/verwaltung/seiten/", titel: "Seiten", text: "Einführung, Impressum und andere Textseiten",
     berechtigung: "seiten.bearbeiten" },

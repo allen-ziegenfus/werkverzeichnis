@@ -85,6 +85,7 @@ export default function Suche() {
           ...suchMetadaten.Werkgruppen.map((werkgruppe) => ({
             value: werkgruppe.WerkgruppenSlug,
             label: werkgruppe.WerkgruppenTitel,
+            mit: werkgruppe.MitUntergruppen,
           })),
         ]);
         setGewaehlteWerkgruppe(alle);
@@ -123,6 +124,8 @@ export default function Suche() {
   useEffect(() => {
     if (!geladen) return;
     const [vonJahr, bisJahr] = gewaehlteJahre;
+    // Aus den geladenen Daten, nicht aus der gemerkten Auswahl: Die kann älter sein (#233).
+    const mitUntergruppen = werkgruppen.find((w) => w.value === gewaehlteWerkgruppe.value)?.mit ?? [gewaehlteWerkgruppe.value];
     const gefiltert = eintraege.filter(
       (eintrag) =>
         (eintrag.Jahre.length == 0 ||
@@ -130,7 +133,7 @@ export default function Suche() {
             .length > 0) &&
         (bildVorhanden ? !eintrag.Thumbnail.includes("placeholder") : true) &&
         (gewaehlteWerkgruppe.value == "all" ||
-          gewaehlteWerkgruppe.value == eintrag.WerkgruppeSlug)
+          mitUntergruppen.includes(eintrag.WerkgruppeSlug))
     );
 
     let anzuzeigen = gefiltert;

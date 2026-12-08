@@ -21,6 +21,8 @@ export interface Werkgruppe {
   reihenfolge: number;
   /** Titelbild in Cloud Storage (Objektpfad). */
   cover?: string;
+  /** Kennung der Gruppe darüber (#233); ohne steht sie oben. */
+  obergruppe?: string;
 }
 
 /** Ein Feld der Werke aus der Feldliste der Künstler:in (felder.js, #255). */
@@ -130,6 +132,7 @@ export async function firestoreKatalog(projekt: string, datenbank: string, kuens
     return {
       slug: d.id, titel: g.titel, kurztitel: g.kurztitel ?? undefined,
       reihenfolge: g.reihenfolge, cover: g.cover ?? undefined,
+      obergruppe: g.obergruppe ?? undefined,
     };
   }).sort((a, b) => a.reihenfolge - b.reihenfolge);
 

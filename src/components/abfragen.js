@@ -2,6 +2,7 @@ import { QueryClient, useQuery } from "@tanstack/react-query";
 import { collection, getCountFromServer, getDoc, getDocs, orderBy, query, where } from "firebase/firestore";
 import { kuenstler } from "./firebaseClient.js";
 import { zeit } from "./messen.js";
+import { alsBaum } from "../werkverzeichnis/baum.js";
 
 /**
  * Die Daten der Verwaltung, über die Bereiche hinweg behalten (#122): Wer
@@ -51,11 +52,10 @@ export const useKuenstler = () => useQuery({
   queryFn: async () => (await getDoc(kuenstler)).data() ?? {},
 });
 
-/** Die Werkgruppen, nach Reihenfolge. */
+/** Die Werkgruppen in der Reihenfolge des Baums (#233), mit ebene, pfad, untere und name (baum.js). */
 export const useWerkgruppen = () => useQuery({
   queryKey: SCHLUESSEL.werkgruppen,
-  queryFn: async () => liste(await getDocs(collection(kuenstler, "werkgruppen")))
-    .sort((a, b) => a.reihenfolge - b.reihenfolge),
+  queryFn: async () => alsBaum(liste(await getDocs(collection(kuenstler, "werkgruppen")))),
 });
 
 /** Zahl der Werke je Werkgruppe (#282), ausgeblendete eingeschlossen: { Kennung: Zahl }. */
