@@ -58,10 +58,13 @@ export default function ListenEingabe({ name, werte, aendern, vorschlaege = [], 
                  readOnly={nurLesen} onFocus={beiFokus}
                  aria-label={`${name}: neuer Eintrag`} placeholder={liste.length ? "" : "eintippen, Enter"}
                  onChange={e => {
-                   // Aus den Vorschlägen gewählt: gleich übernehmen.
-                   if (e.nativeEvent.inputType === "insertReplacementText" || !e.nativeEvent.inputType && vorschlaege.includes(e.target.value)) aufnehmen(e.target.value);
-                   else if (/[;,]/.test(e.target.value)) aufnehmen(e.target.value);
-                   else setText(e.target.value);
+                   // Aus den Vorschlägen gewählt: gleich übernehmen. Nur, wenn der Wert einer ist; dieselbe
+                   // Art Eingabe schickt auch die Autokorrektur (iOS, macOS) mitten im Wort.
+                   const v = e.target.value;
+                   if ((e.nativeEvent.inputType === "insertReplacementText" || !e.nativeEvent.inputType)
+                       && vorschlaege.some(x => vergleichbar(x) === vergleichbar(v))) aufnehmen(v);
+                   else if (/[;,]/.test(v)) aufnehmen(v);
+                   else setText(v);
                  }}
                  onKeyDown={e => {
                    if (e.nativeEvent.isComposing || nurLesen) return;   // Enter bestätigt hier die Eingabe per IME

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   collection, deleteField, doc, getDoc, getDocs, query, runTransaction, serverTimestamp, where,
 } from "firebase/firestore";
@@ -75,7 +75,6 @@ const einheitlich = v => ({ id: v.id, by: v.by, at: v.at, rueckgaengig: v.rueckg
   art: v.changes?.InvNr && v.changes.InvNr.from == null ? "angelegt" : "geändert",
   felder: Object.fromEntries(Object.entries(v.changes ?? {}).filter(([f]) => f !== "InvNr")
     .map(([f, c]) => [f, { von: c.from ?? null, zu: c.to ?? null }])) });
-const gleich = (f, a, b) => gleicherWert(a ?? "", b ?? "");
 
 // Dateien von außen (zum Hochladen); ein gezogenes eigenes Bild ist keine (#372),
 // auch wenn der Browser es als Datei mitgibt.
@@ -241,7 +240,9 @@ function WerkEditor({ nutzer }) {
   // Inzwischen archiviert, aber hier schon geändert (die Liste lädt neu): bleibt im
   // Formular, bis gespeichert oder verworfen, statt still zu verschwinden.
   // Nach Inhalt; Listenfelder (#410) als Liste, auch ein alter Text darin („Köln“ = ["Köln"]).
-  const gleichesFeld = (f, a, b) => LISTEN.includes(f) ? gleicherWert(alsListe(a), alsListe(b)) : gleicherWert(a ?? "", b ?? "");
+  // Auch für Entwürfe, Konflikte (useAbgleich) und den Verlauf.
+  const gleichesFeld = useCallback((f, a, b) => LISTEN.includes(f) ? gleicherWert(alsListe(a), alsListe(b))
+    : gleicherWert(a ?? "", b ?? ""), [LISTEN]);
   const nochGeaendert = werk ? ARCHIVIERT.filter(f => !gleichesFeld(f, entwurf[f], werk.data[f])) : [];
   const FELDER = useMemo(() => [...LISTE, ...nochGeaendert], [LISTE, nochGeaendert.join("\n")]);
   const ABGLEICH = useMemo(() => [...LISTE_BEARBEITBAR, ...ARCHIVIERT], [LISTE_BEARBEITBAR, ARCHIVIERT]);
@@ -252,7 +253,7 @@ function WerkEditor({ nutzer }) {
     art: "werk", id: werk?.id, ich: nutzer.email, aktiv: !!werk && !!kuenstlerDaten, ref: werk ? doc(kuenstler, "works", werk.id) : null,
     // Archivierte mit: Ein gesicherter Entwurf mit Änderungen daran wird so angeboten
     // (dann mit „archiviert“ im Formular), statt verworfen oder beschnitten.
-    felder: ABGLEICH, gleich, name: werkFeld,
+    felder: ABGLEICH, gleich: gleichesFeld, name: werkFeld,
     stand: werk?.data ?? {},
     entwurf: useMemo(() => Object.fromEntries(ABGLEICH.map(f => [f, entwurf[f] ?? null])), [entwurf, ABGLEICH]),
     geaendert: geaendert.length > 0,
@@ -800,7 +801,7 @@ function WerkEditor({ nutzer }) {
           {!verlauf && <p className="text-sm text-gray-600">Lädt…</p>}
           {verlauf?.length === 0 && <p className="text-sm text-gray-600">Noch keine Änderungen.</p>}
           {verlauf?.length > 0 && !alles && (
-            <VerlaufListe eintraege={einheitliche} ist={werk.data} gleich={gleich} name={werkFeld} fest={nichtZuruecknehmbar}
+            <VerlaufListe eintraege={einheitliche} ist={werk.data} gleich={gleichesFeld} name={werkFeld} fest={nichtZuruecknehmbar}
                           lang={f => LANG.includes(f)} bearbeitbar zuruecknehmen={zuruecknehmen}
                           gesperrt={speichert ? "Speichert…" : laedt ? "Lädt hoch…" : geaendert.length ? "Erst speichern oder verwerfen." : undefined} />
           )}
