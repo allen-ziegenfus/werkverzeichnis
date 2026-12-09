@@ -689,6 +689,7 @@ function WerkEditor({ nutzer }) {
               <span className="text-sm text-gray-600">
                 {werkFeld(f)}
                 {INTERN.includes(f) && <span className="ml-2 text-xs rounded bg-gray-200 px-1" title="Steht nicht auf der Website.">intern</span>}
+                {nochGeaendert.includes(f) && <span className="ml-2 text-xs rounded bg-amber-100 px-1" title="Inzwischen in den Einstellungen archiviert.">archiviert</span>}
               </span>
               <ListenFeld feld={f} name={werkFeld(f)} werte={entwurf[f]} gesperrt={!!laedt} nurLesen={speichert}
                           aendern={v => setEntwurf(e => ({ ...e, [f]: v }))} />
