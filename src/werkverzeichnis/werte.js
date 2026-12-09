@@ -8,5 +8,8 @@ export const vergleichbar = v => String(v).normalize("NFC").trim().replace(/\s+/
 export const alsListe = v => (Array.isArray(v) ? v : [v])
   .filter(x => typeof x === "number" || typeof x === "string" && x.trim()).map(x => String(x).trim());
 
+/** Kennungen, die eine Seite der Website schon belegt; keine Werkgruppe darf so heißen. */
+export const BELEGTE_KENNUNGEN = ["suche", "allgemein", "verwaltung", "bilder"];
+
 /** Adresse der Ergebnisseite für einen Wert. */
 export const ergebnisAdresse = text => `/suche/?wert=${encodeURIComponent(text)}`;

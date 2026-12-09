@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { collection, doc, runTransaction, serverTimestamp } from "firebase/firestore";
 import { slugify } from "../werkverzeichnis/slugify";
+import { BELEGTE_KENNUNGEN } from "../werkverzeichnis/werte.js";
 import { darf } from "../werkverzeichnis/permissions.js";
 import { client, SCHLUESSEL, useWerkgruppen } from "./abfragen.js";
 import { db, KUENSTLER } from "./firebaseClient.js";
@@ -25,7 +26,11 @@ const BILDTYPEN = Object.keys(TYPEN).filter(e => TYPEN[e].startsWith("image/")).
 export { werkgruppenFassung };
 export const WERKGRUPPENFELDER = { titel: "Titel", kurztitel: "Kurztitel", reihenfolge: "Reihe", cover: "Titelbild", obergruppe: "Gehört zu" };
 
-const zuKennung = (s, max) => slugify(s, { lower: true }).replace(/[^a-z0-9-]/g, "").slice(0, max);
+// Kennungen, die eine Seite der Website belegt (suche, allgemein …, #410), bekommen „-1“ angehängt.
+const zuKennung = (s, max) => {
+  const k = slugify(s, { lower: true }).replace(/[^a-z0-9-]/g, "").slice(0, max);
+  return BELEGTE_KENNUNGEN.includes(k) ? `${k}-1` : k;
+};
 const meldung = e => e.code === "permission-denied" ? "Von den Regeln abgelehnt." : e.message;
 
 export default function WerkgruppenSeite() {

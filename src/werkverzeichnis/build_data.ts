@@ -19,7 +19,7 @@ import { marked } from "marked";
 import { firestoreKatalog, werteVon, type Katalog, type Medium, type Werk } from "./catalog.js";
 import { felderVon } from "./felder.js";
 import { alsBaum } from "./baum.js";
-import { alsListe, ergebnisAdresse, vergleichbar } from "./werte.js";
+import { alsListe, BELEGTE_KENNUNGEN, ergebnisAdresse, vergleichbar } from "./werte.js";
 
 // AUSGABE: anderes Verzeichnis, für die Prüfung ohne Feldliste (tools/testdaten/pruefen.mjs, #322).
 const PUBLIC = process.env.AUSGABE ?? "./public";
@@ -234,6 +234,9 @@ async function bauen() {
       if (!eigene.includes(k)) eigene.push(k);
     }
   }
+  // Nur Werte mehrerer Werke: Die anderen werden nie ein Link, und die Suchdaten bleiben klein.
+  for (const [k, v] of vorkommen) if (v.werke.size < 2) vorkommen.delete(k);
+  for (const eigene of werteJe.values()) eigene.splice(0, eigene.length, ...eigene.filter(k => vorkommen.has(k)));
   for (const [k, v] of vorkommen) {
     suchMetadaten.Links[k] = [...v.texte].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "de"))[0][0];
   }
@@ -242,14 +245,13 @@ async function bauen() {
       if (linkFelder.has(eig._f)) {
         delete eig.Feld;
         eig.Links = alsListe(eig._f === "Werkgruppe" ? e.Art : e[eig._f]).map(text => {
-          const v = vorkommen.get(vergleichbar(text))!;
-          return v.werke.size > 1 ? { Text: text, Href: ergebnisAdresse(suchMetadaten.Links[vergleichbar(text)]) } : { Text: text };
+          return vorkommen.has(vergleichbar(text)) ? { Text: text, Href: ergebnisAdresse(suchMetadaten.Links[vergleichbar(text)]) } : { Text: text };
         });
       }
       delete eig._f;
     }
   }
-  const belegt = ["suche", "allgemein", "verwaltung", "bilder"].filter(s => gruppen.some(g => g.slug === s));
+  const belegt = BELEGTE_KENNUNGEN.filter(s => gruppen.some(g => g.slug === s));
   for (const s of belegt) probleme.push(`Werkgruppe ${s}: diese Kennung hat schon eine Seite der Website`);
 
   for (const gruppe of gruppen) {
