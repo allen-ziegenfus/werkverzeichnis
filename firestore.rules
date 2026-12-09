@@ -307,13 +307,18 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/artists/$(kuenstler)/history/$(request.resource.data.lastChange)).data.work == werk
         && !exists(/databases/$(database)/documents/artists/$(kuenstler)/history/$(request.resource.data.lastChange));
 
-      // Bearbeiten (kein Löschen). Inv. Nr. und Werkgruppe bleiben,
-      // der Zeitstempel ist der des Servers, und derselbe Schreibvorgang muss den
+      // Bearbeiten (kein Löschen). Die Inv. Nr. bleibt; die Werkgruppe nur in eine
+      // vorhandene (#413), die früheren merkt sich `frueher` für Weiterleitungen.
+      // Der Zeitstempel ist der des Servers, und derselbe Schreibvorgang muss den
       // Verlaufseintrag anlegen, auf den `lastChange` zeigt — keine Änderung
       // bleibt unprotokolliert.
       allow update: if darf(kuenstler, "werke.bearbeiten")
         && request.resource.data.InvNr == resource.data.InvNr
-        && request.resource.data.werkgruppe == resource.data.werkgruppe
+        && (request.resource.data.werkgruppe == resource.data.werkgruppe
+            || (request.resource.data.werkgruppe is string
+                && exists(/databases/$(database)/documents/artists/$(kuenstler)/werkgruppen/$(request.resource.data.werkgruppe))))
+        && (request.resource.data.get("frueher", null) == null
+            || (request.resource.data.frueher is list && request.resource.data.frueher.size() <= 50))
         && request.resource.data.updatedAt == request.time
         && getAfter(/databases/$(database)/documents/artists/$(kuenstler)/history/$(request.resource.data.lastChange)).data.work == werk
         && !exists(/databases/$(database)/documents/artists/$(kuenstler)/history/$(request.resource.data.lastChange));

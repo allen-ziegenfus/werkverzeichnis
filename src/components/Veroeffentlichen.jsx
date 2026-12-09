@@ -5,7 +5,7 @@ import {
 } from "firebase/firestore";
 import { db } from "./firebaseClient.js";
 import { marked } from "marked";
-import { feldNamen, gleicherWert, werkWert } from "./werkFeld.js";
+import { feldNamen, gleicherWert, werkWert, mitFrueher, nichtZuruecknehmbar } from "./werkFeld.js";
 import { felderVon } from "../werkverzeichnis/felder.js";
 import { einstellungsAenderungen } from "./einstellungsNamen.js";
 import { wann } from "./zeit.js";
@@ -75,7 +75,9 @@ export function netto(history, seitenverlauf) {
     seiten.set(e.seite, s);
   }
   return {
-    werke: [...werke.values()].filter(w => w.angelegt ? !w.felder.ausgeblendet?.to : Object.keys(w.felder).length),
+    // Nur frueher geändert (hin und zurück verschoben, #413): auf der Website ändert sich nichts.
+    werke: [...werke.values()].filter(w => w.angelegt ? !w.felder.ausgeblendet?.to
+      : Object.keys(w.felder).some(f => !nichtZuruecknehmbar(f))),
     seiten: [...seiten.values()].filter(s => !seitenGleich(s.vorher, s.nachher)),
   };
 }
@@ -98,7 +100,7 @@ export async function werkZuruecksetzen(kuenstlerId, ich, w) {
   return runTransaction(db, async tx => {
     const daten = (await tx.get(ref)).data() ?? {};
     // Nach Inhalt: Bilder sind Listen, die nie === sind (#275).
-    let zurueck = Object.entries(w.felder).filter(([f, c]) => gleicherWert(daten[f] ?? null, c.to));
+    let zurueck = Object.entries(w.felder).filter(([f, c]) => !nichtZuruecknehmbar(f) && gleicherWert(daten[f] ?? null, c.to));
     // Vorher gab es das angelegte Werk nicht: ausblenden. from/to wie in w.felder, also vom Ziel aus.
     // Nur, wenn seit dem letzten Eintrag aus netto() nichts mehr am Werk geschrieben wurde: Ein
     // seitdem erneut geändertes Werk ist gepflegt und bleibt. Jeder Schreibvorgang setzt updatedAt
@@ -108,10 +110,12 @@ export async function werkZuruecksetzen(kuenstlerId, ich, w) {
       zurueck = [...zurueck.filter(([f]) => f !== "ausgeblendet"), ["ausgeblendet", { from: true, to: daten.ausgeblendet ?? null }]];
     }
     if (!zurueck.length) return [];
+    // Zurück in die alte Werkgruppe: Die bisherige leitet dann weiter (#413).
+    const werte = mitFrueher(daten, Object.fromEntries(zurueck.map(([f, c]) => [f, c.from ?? null])));
     tx.set(eintrag, { work: w.werk, by: ich, at: serverTimestamp(), zurueckgesetzt: true,
-      changes: Object.fromEntries(zurueck.map(([f, c]) => [f, { from: c.to, to: c.from }])) });
+      changes: Object.fromEntries(Object.entries(werte).map(([f, v]) => [f, { from: daten[f] ?? null, to: v }])) });
     tx.update(ref, {
-      ...Object.fromEntries(zurueck.map(([f, c]) => [f, c.from ?? deleteField()])),
+      ...Object.fromEntries(Object.entries(werte).map(([f, v]) => [f, v ?? deleteField()])),
       updatedAt: serverTimestamp(),
       lastChange: eintrag.id,
     });

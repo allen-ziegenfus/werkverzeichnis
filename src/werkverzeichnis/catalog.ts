@@ -38,6 +38,8 @@ export type Werk = {
   slug: string; werkgruppe: string; InvNr: string; Titel?: string;
   /** Bilder in Cloud Storage (Objektpfade), in Reihenfolge; das erste ist das Vorschaubild. */
   images?: string[];
+  /** Werkgruppen, in denen es früher stand (#413): ihre Adressen leiten weiter. */
+  frueher?: string[];
   /** In der Verwaltung ausgeblendet (#181); der Bau lässt es aus. */
   ausgeblendet?: true;
   /** Die Werte der Felder aus der Feldliste, auch interner; was davon ins JSON geht, entscheidet der Bau. */
@@ -149,6 +151,7 @@ export async function firestoreKatalog(projekt: string, datenbank: string, kuens
     }
     werke.push({ InvNr: w.InvNr, Titel: wert(w.Titel), slug: d.id, werkgruppe: w.werkgruppe, images: w.images,
       werte: werteVon(w, felder, f => probleme.push(`work ${d.id}: field "${f}" is not text, left out`)),
+      ...(Array.isArray(w.frueher) && { frueher: w.frueher.filter((g: unknown) => typeof g === "string") }),
       ...(w.ausgeblendet === true && { ausgeblendet: true }) });
   }
 

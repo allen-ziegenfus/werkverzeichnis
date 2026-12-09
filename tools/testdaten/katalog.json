@@ -41,7 +41,7 @@
       "Beschreibung": "Steht nicht auf der Website (#181)." },
     { "slug": "fivi1", "werkgruppe": "filme-und-video", "InvNr": "FiVi1", "Titel": "Ein Film", "Werkgruppe": "film- und videoarbeiten", "Jahr": "1990",
       "Technik": "16 mm, s/w, 12 min", "images": ["artists/test/fivi1.mp4"] },
-    { "slug": "st1", "werkgruppe": "koeln", "InvNr": "ST1", "Titel": "Am Rhein", "Jahr": "1975" },
+    { "slug": "st1", "werkgruppe": "koeln", "InvNr": "ST1", "Titel": "Am Rhein", "Jahr": "1975", "frueher": ["staedte", "koeln", "x/ https://evil.example 301"] },
     { "slug": "st2", "werkgruppe": "altstadt", "InvNr": "ST2", "Titel": "Gasse", "Jahr": "1976", "images": ["artists/test/ob2a.jpg"] }
   ],
   "seiten": [

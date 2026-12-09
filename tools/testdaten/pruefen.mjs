@@ -88,6 +88,15 @@ pruefe(links("dist/altstadt/st2/index.html").slice(0, 5).join(" ") === "/ /staed
   pruefe(gemeldet.sort().join("") === "acd", `Kreise im Baum gemeldet: ${gemeldet}`);
 }
 
+// --- Verschobene Werke leiten weiter (#413) ------------------------------------
+{
+  const soll = "/staedte/st1/ /koeln/st1/ 301\n/staedte/st1 /koeln/st1/ 301\n";   // koeln ist die eigene, ohne Zeile
+  for (const d of ["public", "dist"]) {
+    const ist = fs.existsSync(`${d}/_redirects`) ? fs.readFileSync(`${d}/_redirects`, "utf8") : "(fehlt)";
+    pruefe(ist === soll, `${d}/_redirects: ${JSON.stringify(ist)}, erwartet ${JSON.stringify(soll)}`);
+  }
+}
+
 // --- Eigenschaften in der Reihenfolge der Feldliste --------------------------
 const OB1 = katalog.werke.find(w => w.slug === "ob1");
 // Erwartet: öffentliche, nicht archivierte Felder der Liste, die OB1 hat, mit ihrem Namen.
