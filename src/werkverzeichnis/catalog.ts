@@ -32,6 +32,10 @@ export interface Feld {
   lang: boolean;
   oeffentlich: boolean;
   archiviert: boolean;
+  /** Mehrere Werte je Werk (#410). */
+  liste?: boolean;
+  /** Werte, die mehrere Werke teilen, werden auf der Website Links (#410). */
+  link?: boolean;
 }
 
 export type Werk = {
@@ -42,8 +46,8 @@ export type Werk = {
   frueher?: string[];
   /** In der Verwaltung ausgeblendet (#181); der Bau lässt es aus. */
   ausgeblendet?: true;
-  /** Die Werte der Felder aus der Feldliste, auch interner; was davon ins JSON geht, entscheidet der Bau. */
-  werte: Record<string, string>;
+  /** Die Werte der Felder aus der Feldliste, auch interner; was davon ins JSON geht, entscheidet der Bau. Listenfelder (#410) als Liste. */
+  werte: Record<string, string | string[]>;
 };
 
 export interface Seite {
@@ -94,13 +98,24 @@ const wert = (v: unknown) => typeof v === "number" ? String(v) : typeof v === "s
  * Werte als Text und Zahlen (Ja/Nein, Listen …, etwa aus einem Import) fallen
  * weg; `melden` bekommt dann den Schlüssel.
  */
-export function werteVon(d: Record<string, unknown>, felder: Feld[], melden = (_: string) => {}): Record<string, string> {
+export function werteVon(d: Record<string, unknown>, felder: Feld[], melden = (_: string) => {}): Record<string, string | string[]> {
+  const ergebnis: Record<string, string | string[]> = {};
+  const eintraege = (v: unknown[]) => [...new Set(v.map(wert).filter((x): x is string => x !== undefined).map(x => x.trim()))];
   for (const f of felder) {
     const v = d[f.schluessel];
-    if (v != null && typeof v !== "string" && typeof v !== "number") melden(f.schluessel);
+    // Listen (#410), auch in einem Feld, das keine Liste mehr ist; ein Text oder eine Zahl in
+    // einem Listenfeld (von vor der Umstellung) ist ein Eintrag. Anderes (Ja/Nein …) fällt weg.
+    if (Array.isArray(v)) {
+      if (v.some(x => x != null && typeof x !== "string" && typeof x !== "number")) melden(f.schluessel);
+      const liste = eintraege(v);
+      if (liste.length) ergebnis[f.schluessel] = liste;
+      continue;
+    }
+    if (v != null && typeof v !== "string" && typeof v !== "number") { melden(f.schluessel); continue; }
+    const w = wert(v);
+    if (w !== undefined) ergebnis[f.schluessel] = f.liste ? [w.trim()] : w;
   }
-  return Object.fromEntries(felder.map(f => [f.schluessel, wert(d[f.schluessel])])
-    .filter((e): e is [string, string] => e[1] !== undefined));
+  return ergebnis;
 }
 
 /**

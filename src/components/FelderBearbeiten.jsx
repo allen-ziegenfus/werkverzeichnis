@@ -6,7 +6,7 @@ import { useUngespeichert } from "./ungespeichert.js";
 
 /**
  * Die Felder der Werke bearbeiten (#256): umbenennen, ordnen, neu anlegen,
- * mehrzeilig, öffentlich oder intern, archivieren. Gespeichert wird mit den
+ * mehrzeilig oder Liste (#410), öffentlich oder intern, als Link, archivieren. Gespeichert wird mit den
  * übrigen Einstellungen. Archivieren entfernt nichts: Die Werte bleiben am Werk
  * und kommen mit „Wiederherstellen“ zurück.
  */
@@ -44,7 +44,16 @@ export default function FelderBearbeiten({ felder, setFelder, gespeichert, werte
   const { je: probleme, gesamt } = felderProbleme(felder);
   const [neu, setNeu] = useState("");
   useUngespeichert(!!neu.trim());   // eingetippt, aber nicht mit „+ Feld“ angelegt (#324)
-  const aendern = (schluessel, werte) => setFelder(felder.map(f => f.schluessel === schluessel ? { ...f, ...werte } : f));
+  // liste und link (#410) nur, wenn an: Aus und wieder an soll nichts hinterlassen.
+  const aendern = (schluessel, werte) => setFelder(felder.map(f => {
+    if (f.schluessel !== schluessel) return f;
+    const neu = { ...f, ...werte };
+    if (!neu.oeffentlich) delete neu.link;      // nur Felder auf der Website sind Links
+    for (const k of ["liste", "link"]) if (!neu[k]) delete neu[k];
+    return neu;
+  }));
+  // Jahr und der Freitext „Werkgruppe“ (Art) bleiben einzelne Werte: Suche und Werkseite rechnen damit.
+  const keineListe = f => ["Jahr", "Werkgruppe"].includes(f.schluessel);
   const aktiv = felder.filter(f => !f.archiviert);
   const archiviert = felder.filter(f => f.archiviert);
   const entfernbar = f => !gespeichert.has(f.schluessel) || werte?.[f.schluessel] === 0;
@@ -104,15 +113,27 @@ export default function FelderBearbeiten({ felder, setFelder, gespeichert, werte
                 )}
               </div>
             </div>
-            <label className="text-sm flex items-center gap-1">
-              <input type="checkbox" checked={f.lang} disabled={gesperrt}
+            <label className="text-sm flex items-center gap-1" title={f.liste ? "Eine Liste ist nie mehrzeilig." : undefined}>
+              <input type="checkbox" checked={f.lang && !f.liste} disabled={gesperrt || !!f.liste}
                      onChange={e => aendern(f.schluessel, { lang: e.target.checked })} />
               mehrzeilig
+            </label>
+            <label className="text-sm flex items-center gap-1"
+                   title={keineListe(f) ? "Dieses Feld hat immer einen Wert." : "Mehrere Werte je Werk, etwa Schlagworte"}>
+              <input type="checkbox" checked={!!f.liste} disabled={gesperrt || (keineListe(f) && !f.liste)}
+                     onChange={e => aendern(f.schluessel, { liste: e.target.checked, ...(e.target.checked && { lang: false }) })} />
+              Liste
             </label>
             <label className="text-sm flex items-center gap-1">
               <input type="checkbox" checked={f.oeffentlich} disabled={gesperrt}
                      onChange={e => aendern(f.schluessel, { oeffentlich: e.target.checked })} />
               auf der Website
+            </label>
+            <label className="text-sm flex items-center gap-1"
+                   title={f.oeffentlich ? "Werte, die mehrere Werke teilen, werden auf der Website zu Links." : "Nur für Felder auf der Website."}>
+              <input type="checkbox" checked={!!f.link && f.oeffentlich} disabled={gesperrt || !f.oeffentlich}
+                     onChange={e => aendern(f.schluessel, { link: e.target.checked })} />
+              als Link
             </label>
             <span className="ml-auto flex gap-2">
               {gespeichert.has(f.schluessel) && (

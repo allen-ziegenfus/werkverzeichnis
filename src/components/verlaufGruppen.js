@@ -65,7 +65,8 @@ export function gruppieren(eintraege, gleich) {
  * von einer Änderung werden zu ["…"].
  */
 export function zeilenUnterschied(a, b, umfeld = 1) {
-  const x = (a ?? "").split("\n"), y = (b ?? "").split("\n");
+  const text = v => Array.isArray(v) ? v.join("\n") : String(v ?? "");   // Listen (#410): ein Eintrag je Zeile
+  const x = text(a).split("\n"), y = text(b).split("\n");
   let zeilen;
   if (x.length * y.length > 250_000) {
     zeilen = [...x.map(t => ["-", t]), ...y.map(t => ["+", t])];

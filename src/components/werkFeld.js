@@ -12,7 +12,8 @@ export function feldNamen(felder) {
 }
 // Bilder (#180) mit Dateinamen statt vollem Pfad im Bucket.
 export const werkWert = v => v == null || v === "" ? "∅" : v === true ? "ja" : v === false ? "nein"
-  : Array.isArray(v) ? (v.length ? v.map(p => String(p).split("/").pop()).join(", ") : "∅") : String(v);
+  : Array.isArray(v) ? (v.length ? v.map(p => String(p).startsWith("artists/") ? String(p).split("/").pop() : String(p)).join(", ") : "∅")
+  : String(v);
 
 /**
  * `frueher` (#413) wächst nur: Jede Werkgruppe, in der ein Werk je stand, behält

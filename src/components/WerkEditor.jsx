@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   collection, deleteField, doc, getDoc, getDocs, query, runTransaction, serverTimestamp, where,
 } from "firebase/firestore";
-import { client, SCHLUESSEL, useAnzahlJeGruppe, useKuenstler, useVeroeffentlicht, useWerke, useWerkgruppen, zielSuchen } from "./abfragen.js";
+import { client, listenWerteMerken, SCHLUESSEL, useAnzahlJeGruppe, useListenWerte, useKuenstler, useVeroeffentlicht, useWerke, useWerkgruppen, zielSuchen } from "./abfragen.js";
 import { useAbgleich } from "./Abgleich.jsx";
 import { useHoeheAls } from "./hoehe.js";
 import { kuenstler, db } from "./firebaseClient.js";
@@ -13,6 +13,7 @@ import { useEtwasUngespeichert, useUngespeichert, verlassen } from "./ungespeich
 import { adresseSetzen } from "./adresse.js";
 import VerlaufListe, { wann } from "./VerlaufListe.jsx";
 import WerkTabelle from "./WerkTabelle.jsx";
+import ListenEingabe, { alsListe } from "./ListenEingabe.jsx";
 import { feldNamen, gleicherWert, mitFrueher, nichtZuruecknehmbar, werkWert } from "./werkFeld.js";
 import { felderVon } from "../werkverzeichnis/felder.js";
 import { INVNR_MUSTER } from "../werkverzeichnis/importPruefen.js";
@@ -40,7 +41,8 @@ function editorFelder(liste) {
   const felder = ["InvNr", "Titel", ...aktiv.map(f => f.schluessel)];
   return {
     FELDER: felder, BEARBEITBAR: felder.filter(f => f !== "InvNr"),
-    LANG: aktiv.filter(f => f.lang).map(f => f.schluessel),
+    LANG: aktiv.filter(f => f.lang && !f.liste).map(f => f.schluessel),
+    LISTEN: liste.filter(f => f.liste).map(f => f.schluessel),   // auch archivierte: in nochGeaendert
     INTERN: aktiv.filter(f => !f.oeffentlich).map(f => f.schluessel),
     ARCHIVIERT: liste.filter(f => f.archiviert).map(f => f.schluessel),
     werkFeld: feldNamen(liste),
@@ -48,6 +50,13 @@ function editorFelder(liste) {
 }
 
 // Bilder (#180) sind Listen: nach Inhalt vergleichen, nicht nach Objekt.
+
+/** Ein Listenfeld (#410) mit den Werten anderer Werke als Vorschlägen, geladen, sobald jemand hineinklickt. */
+function ListenFeld({ feld, ...rest }) {
+  const [aktiv, setAktiv] = useState(false);
+  const { data: vorschlaege } = useListenWerte(feld, aktiv);
+  return <ListenEingabe vorschlaege={vorschlaege ?? []} beiFokus={() => setAktiv(true)} {...rest} />;
+}
 
 /**
  * Was sich von einem Verlaufseintrag zurücksetzen lässt: Felder, deren heutiger
@@ -66,7 +75,6 @@ const einheitlich = v => ({ id: v.id, by: v.by, at: v.at, rueckgaengig: v.rueckg
   art: v.changes?.InvNr && v.changes.InvNr.from == null ? "angelegt" : "geändert",
   felder: Object.fromEntries(Object.entries(v.changes ?? {}).filter(([f]) => f !== "InvNr")
     .map(([f, c]) => [f, { von: c.from ?? null, zu: c.to ?? null }])) });
-const gleich = (f, a, b) => gleicherWert(a ?? "", b ?? "");
 
 // Dateien von außen (zum Hochladen); ein gezogenes eigenes Bild ist keine (#372),
 // auch wenn der Browser es als Datei mitgibt.
@@ -117,7 +125,7 @@ function WerkEditor({ nutzer }) {
   // Das Formular wartet auf die Feldliste: Mit den Standardfeldern wären archivierte
   // bearbeitbar, und ein gesicherter Entwurf eigener Felder ginge verloren (Abgleich.jsx).
   const { data: kuenstlerDaten, error: kuenstlerFehler } = useKuenstler();
-  const { FELDER: LISTE, BEARBEITBAR: LISTE_BEARBEITBAR, ARCHIVIERT, LANG, INTERN, werkFeld } =
+  const { FELDER: LISTE, BEARBEITBAR: LISTE_BEARBEITBAR, ARCHIVIERT, LANG, LISTEN, INTERN, werkFeld } =
     useMemo(() => editorFelder(felderVon(kuenstlerDaten)), [kuenstlerDaten]);
   const ladefehler = gruppenFehler ?? werkeFehler ?? kuenstlerFehler;
   const [suche, setSuche] = useState("");
@@ -231,17 +239,21 @@ function WerkEditor({ nutzer }) {
 
   // Inzwischen archiviert, aber hier schon geändert (die Liste lädt neu): bleibt im
   // Formular, bis gespeichert oder verworfen, statt still zu verschwinden.
-  const nochGeaendert = werk ? ARCHIVIERT.filter(f => (entwurf[f] ?? "") !== (werk.data[f] ?? "")) : [];
+  // Nach Inhalt; Listenfelder (#410) als Liste, auch ein alter Text darin („Köln“ = ["Köln"]).
+  // Auch für Entwürfe, Konflikte (useAbgleich) und den Verlauf.
+  const gleichesFeld = useCallback((f, a, b) => LISTEN.includes(f) ? gleicherWert(alsListe(a), alsListe(b))
+    : gleicherWert(a ?? "", b ?? ""), [LISTEN]);
+  const nochGeaendert = werk ? ARCHIVIERT.filter(f => !gleichesFeld(f, entwurf[f], werk.data[f])) : [];
   const FELDER = useMemo(() => [...LISTE, ...nochGeaendert], [LISTE, nochGeaendert.join("\n")]);
   const ABGLEICH = useMemo(() => [...LISTE_BEARBEITBAR, ...ARCHIVIERT], [LISTE_BEARBEITBAR, ARCHIVIERT]);
   const geaendert = useMemo(() => werk
-    ? FELDER.filter(f => (entwurf[f] ?? "") !== (werk.data[f] ?? "")) : [], [entwurf, werk, FELDER]);
+    ? FELDER.filter(f => !gleichesFeld(f, entwurf[f], werk.data[f])) : [], [entwurf, werk, FELDER, LISTEN]);
   // Entwurf im Browser, Speichern anderer live, Zusammenführen (#203).
   const abgleich = useAbgleich({
     art: "werk", id: werk?.id, ich: nutzer.email, aktiv: !!werk && !!kuenstlerDaten, ref: werk ? doc(kuenstler, "works", werk.id) : null,
     // Archivierte mit: Ein gesicherter Entwurf mit Änderungen daran wird so angeboten
     // (dann mit „archiviert“ im Formular), statt verworfen oder beschnitten.
-    felder: ABGLEICH, gleich, name: werkFeld,
+    felder: ABGLEICH, gleich: gleichesFeld, name: werkFeld,
     stand: werk?.data ?? {},
     entwurf: useMemo(() => Object.fromEntries(ABGLEICH.map(f => [f, entwurf[f] ?? null])), [entwurf, ABGLEICH]),
     geaendert: geaendert.length > 0,
@@ -300,6 +312,8 @@ function WerkEditor({ nutzer }) {
       });
       // Vom Server, mit Lite: Mit dem Listener in useAbgleich käme sonst der Stand vor dieser Transaktion (#270, #287).
       const frisch = await vomServer(ref).catch(() => getDoc(ref));
+      // Gespeicherte Listenwerte gleich als Vorschläge für die nächsten Werke (#410).
+      for (const f of LISTEN) listenWerteMerken(f, alsListe(frisch.get(f)));
       protokoll("gespeichert", ref.path, "vom Server:", snapshot(frisch));
       const w = { id: werk.id, data: frisch.data() };
       if (!gruppeFolgen(w)) client.setQueryData(SCHLUESSEL.werke(gruppe), ws => ws?.map(x => x.id === w.id ? w : x));
@@ -670,7 +684,17 @@ function WerkEditor({ nutzer }) {
             <p className="border border-gray-400 bg-gray-100 rounded p-2 text-sm">Ausgeblendet: steht nicht auf der Website.</p>
           )}
           {/* Während des Hochladens gesperrt: Das Anhängen lädt das Werk neu und nähme Eingaben mit (#180). */}
-          {FELDER.map(f => (
+          {FELDER.map(f => LISTEN.includes(f) ? (
+            <div key={f}>
+              <span className="text-sm text-gray-600">
+                {werkFeld(f)}
+                {INTERN.includes(f) && <span className="ml-2 text-xs rounded bg-gray-200 px-1" title="Steht nicht auf der Website.">intern</span>}
+                {nochGeaendert.includes(f) && <span className="ml-2 text-xs rounded bg-amber-100 px-1" title="Inzwischen in den Einstellungen archiviert.">archiviert</span>}
+              </span>
+              <ListenFeld feld={f} name={werkFeld(f)} werte={entwurf[f]} gesperrt={!!laedt} nurLesen={speichert}
+                          aendern={v => setEntwurf(e => ({ ...e, [f]: v }))} />
+            </div>
+          ) : (
             <label key={f} className="block">
               <span className="text-sm text-gray-600">
                 {werkFeld(f)}
@@ -778,7 +802,7 @@ function WerkEditor({ nutzer }) {
           {!verlauf && <p className="text-sm text-gray-600">Lädt…</p>}
           {verlauf?.length === 0 && <p className="text-sm text-gray-600">Noch keine Änderungen.</p>}
           {verlauf?.length > 0 && !alles && (
-            <VerlaufListe eintraege={einheitliche} ist={werk.data} gleich={gleich} name={werkFeld} fest={nichtZuruecknehmbar}
+            <VerlaufListe eintraege={einheitliche} ist={werk.data} gleich={gleichesFeld} name={werkFeld} fest={nichtZuruecknehmbar}
                           lang={f => LANG.includes(f)} bearbeitbar zuruecknehmen={zuruecknehmen}
                           gesperrt={speichert ? "Speichert…" : laedt ? "Lädt hoch…" : geaendert.length ? "Erst speichern oder verwerfen." : undefined} />
           )}

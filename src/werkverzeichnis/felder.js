@@ -3,7 +3,10 @@
  * `felder`, bearbeitet in den Einstellungen (#256). Ohne gespeicherte Liste
  * gelten STANDARD_FELDER, die Felder von vor #255.
  *
- * Ein Feld: { schluessel, name, lang, oeffentlich, archiviert }. Der Schlüssel
+ * Ein Feld: { schluessel, name, lang, oeffentlich, archiviert, liste?, link? }.
+ * `liste` (#410): mehrere Werte je Werk (Schlagworte, Motive …), am Werk als
+ * Liste von Texten. `link`: Werte, die mehrere Werke teilen, verlinkt die
+ * Website. Beide fehlen bei älteren Listen und gelten dann als false. Der Schlüssel
  * ist der Name des Werte-Felds am Werk und bleibt beim Umbenennen gleich.
  * Archivierte Felder verschwinden aus Formular und Website, ihre Werte bleiben
  * am Werk. Inv. Nr. und Titel stehen nicht in der Liste: Sie sind immer da.
@@ -49,7 +52,8 @@ export function gueltigeFelder(d) {
   const schluessel = d.map(f => f?.schluessel);
   return d.every(f => f && typeof f.schluessel === "string" && /^\p{L}[\p{L}\p{N}]*$/u.test(f.schluessel)
       && !VERGEBEN.includes(f.schluessel) && typeof f.name === "string" && f.name.trim() !== ""
-      && typeof f.lang === "boolean" && typeof f.oeffentlich === "boolean" && typeof f.archiviert === "boolean")
+      && typeof f.lang === "boolean" && typeof f.oeffentlich === "boolean" && typeof f.archiviert === "boolean"
+      && [f.liste, f.link].every(x => x === undefined || typeof x === "boolean"))
     && new Set(schluessel).size === schluessel.length;
 }
 
@@ -90,6 +94,8 @@ export function felderAenderungen(vorher, nachher) {
     if (f.archiviert) continue;
     if (x.oeffentlich !== f.oeffentlich) merken(f.oeffentlich ? "jetzt auf der Website" : "nicht mehr auf der Website", f.name);
     if (x.lang !== f.lang) merken(f.lang ? "mehrzeilig" : "einzeilig", f.name);
+    if (!!x.liste !== !!f.liste) merken(f.liste ? "jetzt Liste" : "keine Liste mehr", f.name);
+    if (!!x.link !== !!f.link) merken(f.link ? "als Link" : "kein Link mehr", f.name);
   }
   // Gespeicherte Felder lassen sich nur archivieren; Zurücksetzen auf eine ältere Liste nimmt aber welche weg.
   for (const x of a) if (!neu.has(x.schluessel)) merken("entfernt", x.name);

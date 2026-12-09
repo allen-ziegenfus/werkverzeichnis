@@ -45,7 +45,7 @@ const { werk, slug, workSlug, pfad, nachher, vorher } = Astro.props;
 
 <Layout
   titel={werk.Titel + " - " + einstellungen.websiteTitel}
-  beschreibung={werk.Beschreibung}
+  beschreibung={Array.isArray(werk.Beschreibung) ? werk.Beschreibung.join(", ") : werk.Beschreibung}
   bild={werk.Bilder[0].video ? werk.Thumbnail : werk.Bilder[0].src}
   werkKennung={workSlug}
 >

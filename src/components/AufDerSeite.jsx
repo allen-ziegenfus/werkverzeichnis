@@ -68,6 +68,8 @@ export default function AufDerSeite({ werk, nutzer, klasse }) {
     setLaedt(true); setFehler(undefined); setHinweis(undefined);
     try {
       const s = await laden();
+      // Listen (#410) lassen sich hier nicht als Text bearbeiten; auch nicht, wenn die Seite älter ist als die Umstellung.
+      for (const el of elemente()) if (Array.isArray(s.daten[el.dataset.feld])) el.removeAttribute("data-feld");
       const els = elemente();
       veroeffentlicht.current ??= Object.fromEntries(els.map(el => [el.dataset.feld, el.textContent]));
       const werte = Object.fromEntries(els.map(el => [el.dataset.feld, alsText(s.daten[el.dataset.feld])]));

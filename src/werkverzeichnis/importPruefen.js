@@ -21,7 +21,8 @@ export const feldWert = (daten, f) => Object.hasOwn(daten, f) ? daten[f] ?? null
  * (stand: updatedAt in ms, zum Erkennen fremder Änderungen beim Schreiben).
  * Ein vorhandenes Werk muss in der Werkgruppe der Zeile stehen (fest oder aus
  * der Spalte; eine leere Zelle lässt sie, wie sie ist).
- * `titel`: Kennung der Werkgruppe → Titel, für Meldungen.
+ * `titel`: Kennung der Werkgruppe → Titel, für Meldungen. `listen`: Schlüssel der
+ * Listenfelder (#410); ihre Zellen werden an Komma und Semikolon geteilt.
  * Ergebnis: { neu, geaendert, gleich, fehler }, je eine Liste von
  * { nr, id, InvNr, ... }:
  *   neu:       werkgruppe, felder { Feld: Text } (ohne leere)
@@ -29,7 +30,29 @@ export const feldWert = (daten, f) => Object.hasOwn(daten, f) ? daten[f] ?? null
  *   gleich:    –
  *   fehler:    text
  */
-export function pruefen(werke, vorhanden, { titel = id => id } = {}) {
+export function pruefen(werke, vorhanden, { titel = id => id, listen = new Set() } = {}) {
+  // Wie im Editor: Gleich bis auf Groß-/Kleinschreibung und Leerzeichen heißt die vorhandene Schreibweise.
+  const vergleichbar = v => String(v).normalize("NFC").trim().replace(/\s+/g, " ").toLocaleLowerCase("de");
+  const bekannt = new Map();
+  for (const f of listen) {
+    const m = new Map();
+    for (const { data } of vorhanden.values()) for (const w of [data[f]].flat()) {
+      if (typeof w === "string" && w.trim() && !m.has(vergleichbar(w))) m.set(vergleichbar(w), w.trim());
+    }
+    bekannt.set(f, m);
+  }
+  const teilen = (f, v) => {
+    const aus = new Map();
+    for (const x of text(v).split(/[;,]/).map(x => x.normalize("NFC").trim().replace(/\s+/g, " ")).filter(Boolean)) {
+      if (!aus.has(vergleichbar(x))) aus.set(vergleichbar(x), bekannt.get(f).get(vergleichbar(x)) ?? x);
+    }
+    return [...aus.values()];
+  };
+  const leer = v => Array.isArray(v) ? !v.length : !v;
+  // Vergleich wie gespeichert: Listen nach Inhalt, ein alter Text als ein Eintrag.
+  const gleich = (f, alt, neu) => listen.has(f)
+    ? JSON.stringify(Array.isArray(alt) ? alt : alt == null || alt === "" ? [] : [text(alt).trim()]) === JSON.stringify(neu)
+    : text(alt).trim() === neu;
   const ergebnis = { neu: [], geaendert: [], gleich: [], fehler: [] };
   // Altbestand, dessen Kennung nicht zur Inv. Nr. passt (catalog.ts meldet ihn): sonst entstünde ein zweites Werk.
   const nachInvNr = new Map([...vorhanden].map(([id, d]) => [text(d.data.InvNr).trim().toLowerCase(), id]));
@@ -56,7 +79,8 @@ export function pruefen(werke, vorhanden, { titel = id => id } = {}) {
     const anders = nachInvNr.get(InvNr.toLowerCase());
     if (anders !== undefined && anders !== id) { fehler(`Diese Inv. Nr. hat schon das Werk mit der Kennung „${anders}“.`); continue; }
     if (w.gruppeWert && !w.werkgruppe) { fehler(`Keine Werkgruppe „${w.gruppeWert}“, oder sie passt zu mehreren.`); continue; }
-    const felder = Object.fromEntries(Object.entries(w.werte).map(([f, v]) => [f, text(v).trim()]).filter(([, v]) => v));
+    const felder = Object.fromEntries(Object.entries(w.werte)
+      .map(([f, v]) => [f, listen.has(f) ? teilen(f, v) : text(v).trim()]).filter(([, v]) => !leer(v)));
     const da = vorhanden.get(id);
     if (!da) {
       if (!INVNR_MUSTER.test(InvNr)) { fehler("Für ein neues Werk nur Buchstaben, Ziffern, Punkt und einzelne Bindestriche (nicht am Anfang oder Ende)."); continue; }
@@ -74,7 +98,7 @@ export function pruefen(werke, vorhanden, { titel = id => id } = {}) {
       continue;
     }
     const aenderungen = Object.fromEntries(Object.entries(felder)
-      .filter(([f, v]) => text(feldWert(da.data, f)).trim() !== v)
+      .filter(([f, v]) => !gleich(f, feldWert(da.data, f), v))
       .map(([f, v]) => [f, { von: feldWert(da.data, f), zu: v }]));
     if (Object.keys(aenderungen).length) {
       ergebnis.geaendert.push({ nr: w.nr, id, InvNr: da.data.InvNr, stand: da.stand, aenderungen, ausgeblendet: !!da.data.ausgeblendet });
