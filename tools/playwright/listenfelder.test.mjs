@@ -60,4 +60,33 @@ test("Import: Listenfelder an Komma und Semikolon geteilt, gleiche Listen unver�
   const e = pruefen([zeile(1, "A1", "Holz, Nacht"), zeile(2, "A2", "Köln"), zeile(3, "A3", " Rhein ;Köln,, Rhein")], vorhanden, { listen });
   expect(e.gleich.map(x => x.InvNr)).toEqual(["A1", "A2"]);
   expect(e.neu[0].felder.Schlagworte).toEqual(["Rhein", "Köln"]);
+  // Andere Schreibweise eines vorhandenen Werts: die vorhandene.
+  expect(pruefen([zeile(4, "A4", "holz;NACHT")], vorhanden, { listen }).neu[0].felder.Schlagworte).toEqual(["Holz", "Nacht"]);
+});
+
+test("Einstellungen: Liste aus und wieder an hinterlässt nichts; Jahr wird keine Liste", async ({ verwaltung }) => {
+  const page = await verwaltung("/verwaltung/einstellungen/");
+  await expect(zeile(page, "Jahr").getByLabel("Liste")).toBeDisabled();
+  const z = zeile(page, "Technik");
+  await z.getByLabel("Liste").check();
+  await z.getByLabel("Liste").uncheck();
+  // Nichts geändert: Speichern ist nicht nötig (keine Leiste mit Ungespeichertem).
+  await expect(page.getByText("Ungespeichert")).toHaveCount(0);
+  // Intern geschaltet nimmt „als Link“ mit.
+  await z.getByLabel("als Link").check();
+  await z.getByLabel("auf der Website").uncheck();
+  await z.getByLabel("auf der Website").check();
+  await expect(z.getByLabel("als Link")).not.toBeChecked();
+});
+
+test("Konflikt mit einer langen Liste zeigt den Unterschied, ohne abzustürzen", async ({ verwaltung }) => {
+  const viele = Array.from({ length: 15 }, (_, i) => "Schlagwort " + i);
+  const page = await verwaltung("/verwaltung/werke/?werk=ob3");
+  await page.getByLabel("Schlagworte: neuer Eintrag").fill(viele.join(", "));
+  // Jemand anders speichert inzwischen eine andere Liste.
+  await page.evaluate(([k, l]) => { Object.assign(window.__daten[k], { Schlagworte: l, updatedAt: { toMillis: () => Date.now(), toDate: () => new Date() } }); },
+    [W + "ob3", viele.slice(0, 12).reverse()]);
+  await page.getByRole("button", { name: "Speichern" }).first().click();
+  await expect(page.getByText("hier und woanders unterschiedlich geändert")).toBeVisible();
+  await expect(page.getByText(/Unterschied \(− gespeichert, \+ meins\)/)).toBeVisible();
 });

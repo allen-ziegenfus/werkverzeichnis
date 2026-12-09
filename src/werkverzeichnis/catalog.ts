@@ -100,23 +100,20 @@ const wert = (v: unknown) => typeof v === "number" ? String(v) : typeof v === "s
  */
 export function werteVon(d: Record<string, unknown>, felder: Feld[], melden = (_: string) => {}): Record<string, string | string[]> {
   const ergebnis: Record<string, string | string[]> = {};
+  const eintraege = (v: unknown[]) => [...new Set(v.map(wert).filter((x): x is string => x !== undefined).map(x => x.trim()))];
   for (const f of felder) {
     const v = d[f.schluessel];
-    if (f.liste) {
-      // Eine Liste von Texten (#410); ein Text von vor der Umstellung ist ein Eintrag.
-      if (v != null && !Array.isArray(v) && typeof v !== "string") melden(f.schluessel);
-      const liste = (Array.isArray(v) ? v : [v]).map(wert).filter((x): x is string => x !== undefined).map(x => x.trim());
-      if (Array.isArray(v) && liste.length !== v.length && v.some(x => x != null && typeof x !== "string" && typeof x !== "number")) melden(f.schluessel);
-      if (liste.length) ergebnis[f.schluessel] = [...new Set(liste)];
+    // Listen (#410), auch in einem Feld, das keine Liste mehr ist; ein Text oder eine Zahl in
+    // einem Listenfeld (von vor der Umstellung) ist ein Eintrag. Anderes (Ja/Nein …) fällt weg.
+    if (Array.isArray(v)) {
+      if (v.some(x => x != null && typeof x !== "string" && typeof x !== "number")) melden(f.schluessel);
+      const liste = eintraege(v);
+      if (liste.length) ergebnis[f.schluessel] = liste;
       continue;
     }
-    if (v != null && typeof v !== "string" && typeof v !== "number") {
-      // Eine Liste in einem Textfeld (Feld war eine Liste): als Text, sonst melden.
-      if (Array.isArray(v) && v.every(x => typeof x === "string")) { if (v.length) ergebnis[f.schluessel] = v.join(", "); continue; }
-      melden(f.schluessel);
-    }
+    if (v != null && typeof v !== "string" && typeof v !== "number") { melden(f.schluessel); continue; }
     const w = wert(v);
-    if (w !== undefined) ergebnis[f.schluessel] = w;
+    if (w !== undefined) ergebnis[f.schluessel] = f.liste ? [w.trim()] : w;
   }
   return ergebnis;
 }

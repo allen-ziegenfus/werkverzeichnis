@@ -170,7 +170,7 @@ async function bauen() {
 
       const werte = Object.fromEntries(oeffentlich.filter(f => f.schluessel in werk.werte)
         .map(f => [f.schluessel, werk.werte[f.schluessel]]));
-      const jahr = Number(werte.Jahr);
+      const jahr = Number(alsText(werte.Jahr));
       if (jahr) {
         suchMetadaten.MinYear = Math.min(suchMetadaten.MinYear, jahr);
         suchMetadaten.MaxYear = Math.max(suchMetadaten.MaxYear, jahr);
@@ -296,7 +296,7 @@ async function bauen() {
   }
 
   const suchDaten = werkgruppen.flatMap(w => w.Records.map((e: any) => ({
-    InvNr: e.InvNr, Beschreibung: e.Beschreibung, Jahr: e.Jahr,
+    InvNr: e.InvNr, Beschreibung: alsText(e.Beschreibung), Jahr: alsText(e.Jahr),
     Jahre: jahreAusloesen(e.Jahr), Slug: e.Slug, Titel: e.Titel,
     Werkgruppe: e.Werkgruppe, WerkgruppeSlug: e.WerkgruppeSlug, Thumbnail: e.Thumbnail,
   })));

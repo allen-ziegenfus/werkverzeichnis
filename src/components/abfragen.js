@@ -96,13 +96,15 @@ export const useWerteJeFeld = schluessel => useQuery({
 
 /**
  * Die Werte eines Listenfelds (#410) über alle Werke, als Vorschläge: nach
- * Häufigkeit, dann Alphabet. Eine Abfrage über die Werke mit dem Feld; der
- * Cache hält sie, bis jemand speichert (invalidate ["werke"]).
+ * Häufigkeit, dann Alphabet. Eine Abfrage über die Werke mit dem Feld, erst
+ * wenn jemand das Feld benutzt (`aktiv`), und dann für die ganze Sitzung:
+ * Was hier gespeichert wird, nimmt listenWerteMerken auf.
  */
-export const useListenWerte = schluessel => useQuery({
-  queryKey: ["werke", "listenWerte", schluessel],
-  enabled: !!schluessel,
-  staleTime: 5 * 60_000,
+export const useListenWerte = (schluessel, aktiv) => useQuery({
+  queryKey: ["listenWerte", schluessel],
+  enabled: !!schluessel && aktiv,
+  staleTime: Infinity,
+  refetchOnWindowFocus: false,
   queryFn: async () => {
     const zahl = new Map();
     for (const d of (await getDocs(query(collection(kuenstler, "works"), orderBy(schluessel)))).docs) {
@@ -114,6 +116,12 @@ export const useListenWerte = schluessel => useQuery({
     return [...zahl].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "de")).map(([w]) => w);
   },
 });
+
+/** Gespeicherte Werte eines Listenfelds in die Vorschläge, ohne neu zu lesen. */
+export function listenWerteMerken(schluessel, werte) {
+  client.setQueryData(["listenWerte", schluessel], alt => alt &&
+    [...alt, ...werte.filter(w => !alt.includes(w))]);
+}
 
 /**
  * Für Direktlinks (?werk=, ?seite=): findet `finden` in einer Liste aus dem

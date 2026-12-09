@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   collection, deleteField, doc, getDoc, getDocs, query, runTransaction, serverTimestamp, where,
 } from "firebase/firestore";
-import { client, SCHLUESSEL, useAnzahlJeGruppe, useListenWerte, useKuenstler, useVeroeffentlicht, useWerke, useWerkgruppen, zielSuchen } from "./abfragen.js";
+import { client, listenWerteMerken, SCHLUESSEL, useAnzahlJeGruppe, useListenWerte, useKuenstler, useVeroeffentlicht, useWerke, useWerkgruppen, zielSuchen } from "./abfragen.js";
 import { useAbgleich } from "./Abgleich.jsx";
 import { useHoeheAls } from "./hoehe.js";
 import { kuenstler, db } from "./firebaseClient.js";
@@ -13,7 +13,7 @@ import { useEtwasUngespeichert, useUngespeichert, verlassen } from "./ungespeich
 import { adresseSetzen } from "./adresse.js";
 import VerlaufListe, { wann } from "./VerlaufListe.jsx";
 import WerkTabelle from "./WerkTabelle.jsx";
-import ListenEingabe from "./ListenEingabe.jsx";
+import ListenEingabe, { alsListe } from "./ListenEingabe.jsx";
 import { feldNamen, gleicherWert, mitFrueher, nichtZuruecknehmbar, werkWert } from "./werkFeld.js";
 import { felderVon } from "../werkverzeichnis/felder.js";
 import { INVNR_MUSTER } from "../werkverzeichnis/importPruefen.js";
@@ -42,7 +42,7 @@ function editorFelder(liste) {
   return {
     FELDER: felder, BEARBEITBAR: felder.filter(f => f !== "InvNr"),
     LANG: aktiv.filter(f => f.lang && !f.liste).map(f => f.schluessel),
-    LISTEN: aktiv.filter(f => f.liste).map(f => f.schluessel),
+    LISTEN: liste.filter(f => f.liste).map(f => f.schluessel),   // auch archivierte: in nochGeaendert
     INTERN: aktiv.filter(f => !f.oeffentlich).map(f => f.schluessel),
     ARCHIVIERT: liste.filter(f => f.archiviert).map(f => f.schluessel),
     werkFeld: feldNamen(liste),
@@ -51,10 +51,11 @@ function editorFelder(liste) {
 
 // Bilder (#180) sind Listen: nach Inhalt vergleichen, nicht nach Objekt.
 
-/** Ein Listenfeld (#410) mit den Werten anderer Werke als Vorschlägen. */
+/** Ein Listenfeld (#410) mit den Werten anderer Werke als Vorschlägen, geladen, sobald jemand hineinklickt. */
 function ListenFeld({ feld, ...rest }) {
-  const { data: vorschlaege } = useListenWerte(feld);
-  return <ListenEingabe vorschlaege={vorschlaege ?? []} {...rest} />;
+  const [aktiv, setAktiv] = useState(false);
+  const { data: vorschlaege } = useListenWerte(feld, aktiv);
+  return <ListenEingabe vorschlaege={vorschlaege ?? []} beiFokus={() => setAktiv(true)} {...rest} />;
 }
 
 /**
@@ -239,12 +240,13 @@ function WerkEditor({ nutzer }) {
 
   // Inzwischen archiviert, aber hier schon geändert (die Liste lädt neu): bleibt im
   // Formular, bis gespeichert oder verworfen, statt still zu verschwinden.
-  // Nach Inhalt: Listenfelder (#410) sind Listen.
-  const nochGeaendert = werk ? ARCHIVIERT.filter(f => !gleicherWert(entwurf[f] ?? "", werk.data[f] ?? "")) : [];
+  // Nach Inhalt; Listenfelder (#410) als Liste, auch ein alter Text darin („Köln“ = ["Köln"]).
+  const gleichesFeld = (f, a, b) => LISTEN.includes(f) ? gleicherWert(alsListe(a), alsListe(b)) : gleicherWert(a ?? "", b ?? "");
+  const nochGeaendert = werk ? ARCHIVIERT.filter(f => !gleichesFeld(f, entwurf[f], werk.data[f])) : [];
   const FELDER = useMemo(() => [...LISTE, ...nochGeaendert], [LISTE, nochGeaendert.join("\n")]);
   const ABGLEICH = useMemo(() => [...LISTE_BEARBEITBAR, ...ARCHIVIERT], [LISTE_BEARBEITBAR, ARCHIVIERT]);
   const geaendert = useMemo(() => werk
-    ? FELDER.filter(f => !gleicherWert(entwurf[f] ?? "", werk.data[f] ?? "")) : [], [entwurf, werk, FELDER]);
+    ? FELDER.filter(f => !gleichesFeld(f, entwurf[f], werk.data[f])) : [], [entwurf, werk, FELDER, LISTEN]);
   // Entwurf im Browser, Speichern anderer live, Zusammenführen (#203).
   const abgleich = useAbgleich({
     art: "werk", id: werk?.id, ich: nutzer.email, aktiv: !!werk && !!kuenstlerDaten, ref: werk ? doc(kuenstler, "works", werk.id) : null,
@@ -309,6 +311,8 @@ function WerkEditor({ nutzer }) {
       });
       // Vom Server, mit Lite: Mit dem Listener in useAbgleich käme sonst der Stand vor dieser Transaktion (#270, #287).
       const frisch = await vomServer(ref).catch(() => getDoc(ref));
+      // Gespeicherte Listenwerte gleich als Vorschläge für die nächsten Werke (#410).
+      for (const f of LISTEN) listenWerteMerken(f, alsListe(frisch.get(f)));
       protokoll("gespeichert", ref.path, "vom Server:", snapshot(frisch));
       const w = { id: werk.id, data: frisch.data() };
       if (!gruppeFolgen(w)) client.setQueryData(SCHLUESSEL.werke(gruppe), ws => ws?.map(x => x.id === w.id ? w : x));

@@ -7,24 +7,26 @@ import { useId, useState } from "react";
  * oder Leerzeichen von einem vorhandenen, gilt der vorhandene.
  *
  * `werte`: die Liste (oder ein Text aus der Zeit vor der Umstellung, siehe
- * alsListe); `aendern(liste | null)`: null, wenn sie leer ist.
+ * alsListe); `aendern(liste | null)`: null, wenn sie leer ist. Ein Wert mit
+ * Komma oder Semikolon lässt sich nicht eintippen: beide trennen Einträge.
  */
 export const vergleichbar = v => String(v).normalize("NFC").trim().replace(/\s+/g, " ").toLocaleLowerCase("de");
 
 /** Ein gespeicherter Wert als Liste: Text von vor der Umstellung als ein Eintrag. */
-export const alsListe = v => Array.isArray(v) ? v.filter(x => typeof x === "string" && x.trim())
-  : typeof v === "string" && v.trim() ? [v.trim()] : [];
+export const alsListe = v => (Array.isArray(v) ? v : [v])
+  .filter(x => typeof x === "number" || typeof x === "string" && x.trim()).map(x => String(x).trim());
 
-export default function ListenEingabe({ name, werte, aendern, vorschlaege = [], gesperrt, nurLesen }) {
+export default function ListenEingabe({ name, werte, aendern, vorschlaege = [], gesperrt, nurLesen, beiFokus }) {
   const liste = alsListe(werte);
   const [text, setText] = useState("");
   const id = useId();
+  const namensId = useId();
   const schonDa = new Set(liste.map(vergleichbar));
 
   function aufnehmen(roh) {
     const neue = [];
     for (const teil of roh.split(/[;,]/)) {
-      const t = teil.trim().replace(/\s+/g, " ");
+      const t = teil.normalize("NFC").trim().replace(/\s+/g, " ");
       if (!t || schonDa.has(vergleichbar(t)) || neue.some(n => vergleichbar(n) === vergleichbar(t))) continue;
       // Gleich bis auf Schreibweise: die vorhandene nehmen.
       neue.push(vorschlaege.find(v => vergleichbar(v) === vergleichbar(t)) ?? t);
@@ -35,10 +37,12 @@ export default function ListenEingabe({ name, werte, aendern, vorschlaege = [], 
   const entfernen = i => { const rest = liste.filter((_, j) => j !== i); aendern(rest.length ? rest : null); };
 
   return (
-    <div className="border p-1 flex flex-wrap gap-1 items-center bg-white has-[:disabled]:bg-gray-100">
+    <div className="border p-1 flex flex-wrap gap-1 items-center bg-white has-[:disabled]:bg-gray-100"
+         role="group" aria-labelledby={namensId}>
+      <span id={namensId} className="sr-only">{name}</span>
       <ul className="contents" aria-label={name}>
         {liste.map((w, i) => (
-          <li key={w} className="flex items-center gap-1 rounded bg-gray-200 pl-2 pr-1 text-sm">
+          <li key={i + "\0" + w} className="flex items-center gap-1 rounded bg-gray-200 pl-2 pr-1 text-sm">
             {w}
             {!nurLesen && (
               <button type="button" className="px-1 text-gray-600 hover:text-black disabled:opacity-40" disabled={gesperrt}
@@ -47,14 +51,22 @@ export default function ListenEingabe({ name, werte, aendern, vorschlaege = [], 
           </li>
         ))}
       </ul>
-      {!nurLesen && (
+      {/* Beim Speichern nur lesend statt weg: Der Fokus bleibt. */}
+      {(
         <>
           <input className="flex-1 min-w-32 p-0.5 outline-none bg-transparent" list={id} value={text} disabled={gesperrt}
+                 readOnly={nurLesen} onFocus={beiFokus}
                  aria-label={`${name}: neuer Eintrag`} placeholder={liste.length ? "" : "eintippen, Enter"}
-                 onChange={e => /[;,]/.test(e.target.value) ? aufnehmen(e.target.value) : setText(e.target.value)}
+                 onChange={e => {
+                   // Aus den Vorschlägen gewählt: gleich übernehmen.
+                   if (e.nativeEvent.inputType === "insertReplacementText" || !e.nativeEvent.inputType && vorschlaege.includes(e.target.value)) aufnehmen(e.target.value);
+                   else if (/[;,]/.test(e.target.value)) aufnehmen(e.target.value);
+                   else setText(e.target.value);
+                 }}
                  onKeyDown={e => {
+                   if (e.nativeEvent.isComposing || nurLesen) return;   // Enter bestätigt hier die Eingabe per IME
                    if (e.key === "Enter") { e.preventDefault(); aufnehmen(text); }
-                   else if (e.key === "Backspace" && !text && liste.length) entfernen(liste.length - 1);
+                   else if (e.key === "Backspace" && !e.repeat && !text && liste.length) entfernen(liste.length - 1);
                  }}
                  // Weggeklickt mit Text: nicht verlieren.
                  onBlur={() => text.trim() && aufnehmen(text)} />

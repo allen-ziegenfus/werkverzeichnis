@@ -189,7 +189,11 @@ export function useAbgleich({ art, id, ref, ich, felder, gleich, name = f => f, 
   };
 }
 
-const kurz = w => !String(w ?? "").includes("\n") && String(w ?? "").length <= 120;
+// Listen (#410) als Text: kurz „a, b“, im Unterschied eine Zeile je Eintrag.
+const anzeigen = w => Array.isArray(w) ? w.join(", ") : String(w ?? "∅");
+const zeilen = w => Array.isArray(w) ? w.join("\n") : w;
+const kurz = w => !Array.isArray(w) && !String(w ?? "").includes("\n") && String(w ?? "").length <= 120
+  || Array.isArray(w) && w.join(", ").length <= 120;
 
 function Hinweise({ gefunden, name, fremd, konflikte, meldung, gesperrt, wiederherstellen, verwerfen, zusammenfuehren, waehlen }) {
   return (
@@ -216,10 +220,10 @@ function Hinweise({ gefunden, name, fremd, konflikte, meldung, gesperrt, wiederh
           <b>{name(k.feld)}</b>: hier und woanders unterschiedlich geändert.
           {kurz(k.ihr) && kurz(k.mein) ? (
             <div className="pl-3">
-              <div><span className="text-gray-600">Gespeichert:</span> {String(k.ihr ?? "∅")}</div>
-              <div><span className="text-gray-600">Meins:</span> {String(k.mein ?? "∅")}</div>
+              <div><span className="text-gray-600">Gespeichert:</span> {anzeigen(k.ihr)}</div>
+              <div><span className="text-gray-600">Meins:</span> {anzeigen(k.mein)}</div>
             </div>
-          ) : <Unterschied von={k.ihr} zu={k.mein} beschriftung="Unterschied (− gespeichert, + meins)" />}
+          ) : <Unterschied von={zeilen(k.ihr)} zu={zeilen(k.mein)} beschriftung="Unterschied (− gespeichert, + meins)" />}
           <div className="flex gap-2 flex-wrap">
             <button className={knopf} disabled={gesperrt} onClick={() => waehlen(k.feld, k.mein)}>Meins nehmen</button>
             <button className={knopf} disabled={gesperrt} onClick={() => waehlen(k.feld, k.ihr)}>Gespeichertes behalten</button>
