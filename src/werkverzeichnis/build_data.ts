@@ -266,6 +266,21 @@ async function bauen() {
   const anzahlWerke = werkgruppen.reduce((n, w) => n + w.Records.length, 0);
   console.log(`\n${werkgruppen.length} Werkgruppen, ${anzahlWerke} works, ${seiten.length} pages`);
 
+  // Verschobene Werke (#413): alte Adresse → neue, für Cloudflare Pages, mit und
+  // ohne Schrägstrich am Ende. Pages liest höchstens 2000 Zeilen.
+  // Nur Kennungen vorhandener Werkgruppen: Was sonst in frueher stünde (die Regeln
+  // prüfen die Einträge nicht), käme ungeprüft in die Datei.
+  const kennungen = new Set(gruppen.map(g => g.slug));
+  for (const w of sichtbar) for (const alt of w.frueher ?? []) {
+    if (!kennungen.has(alt)) hinweise.push(`Werk ${w.slug}: frühere Werkgruppe „${String(alt).slice(0, 60)}“ gibt es nicht, keine Weiterleitung`);
+  }
+  const umleitungen = sichtbar.flatMap(w => (w.frueher ?? [])
+    .filter(alt => alt !== w.werkgruppe && kennungen.has(alt))
+    .flatMap(alt => [`/${alt}/${w.slug}/ /${w.werkgruppe}/${w.slug}/ 301`, `/${alt}/${w.slug} /${w.werkgruppe}/${w.slug}/ 301`]));
+  if (umleitungen.length > UMLEITUNGEN_HOECHSTENS) {
+    // Welche wegfallen, hängt von der Reihenfolge der Werke ab.
+    hinweise.push(`${umleitungen.length / 2} alte Adressen verschobener Werke, nur ${UMLEITUNGEN_HOECHSTENS / 2} leiten weiter (Grenze von Cloudflare Pages)`);
+  }
   if (hinweise.length) {
     console.log(`\n${hinweise.length} Hinweis(e):`);
     for (const h of hinweise.slice(0, 40)) console.log(`  · ${h}`);
@@ -289,21 +304,6 @@ async function bauen() {
   if (suchMetadaten.MinYear > suchMetadaten.MaxYear) Object.assign(suchMetadaten, { MinYear: null, MaxYear: null });
   fs.writeFileSync(`${PUBLIC}/searchMetadata.json`, JSON.stringify(suchMetadaten));
   fs.writeFileSync(`${PUBLIC}/pages.json`, JSON.stringify(seiten));
-  // Verschobene Werke (#413): alte Adresse → neue, für Cloudflare Pages, mit und
-  // ohne Schrägstrich am Ende. Pages liest höchstens 2000 Zeilen.
-  // Nur Kennungen vorhandener Werkgruppen: Was sonst in frueher stünde (die Regeln
-  // prüfen die Einträge nicht), käme ungeprüft in die Datei.
-  const kennungen = new Set(gruppen.map(g => g.slug));
-  for (const w of sichtbar) for (const alt of w.frueher ?? []) {
-    if (!kennungen.has(alt)) hinweise.push(`Werk ${w.slug}: frühere Werkgruppe „${String(alt).slice(0, 60)}“ gibt es nicht, keine Weiterleitung`);
-  }
-  const umleitungen = sichtbar.flatMap(w => (w.frueher ?? [])
-    .filter(alt => alt !== w.werkgruppe && kennungen.has(alt))
-    .flatMap(alt => [`/${alt}/${w.slug}/ /${w.werkgruppe}/${w.slug}/ 301`, `/${alt}/${w.slug} /${w.werkgruppe}/${w.slug}/ 301`]));
-  if (umleitungen.length > UMLEITUNGEN_HOECHSTENS) {
-    // Welche wegfallen, hängt von der Reihenfolge der Werke ab.
-    hinweise.push(`${umleitungen.length / 2} alte Adressen verschobener Werke, nur ${UMLEITUNGEN_HOECHSTENS / 2} leiten weiter (Grenze von Cloudflare Pages)`);
-  }
   fs.writeFileSync(`${PUBLIC}/_redirects`, umleitungen.slice(0, UMLEITUNGEN_HOECHSTENS).map(z => z + "\n").join(""));
   fs.writeFileSync(`${PUBLIC}/robots.txt`,
     `User-agent: *\nAllow: /\n\nSitemap: ${env.SITE}/sitemap-index.xml\n`);
