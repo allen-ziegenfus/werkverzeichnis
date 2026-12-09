@@ -688,7 +688,7 @@ function WerkEditor({ nutzer }) {
               )}
             </label>
           ))}
-          <div className="flex gap-2 items-center">
+          <div className="flex flex-wrap gap-2 items-center">
             {/* Speichern unten noch einmal: Nach dem letzten Feld sucht man es hier. */}
             <button className={hauptknopf} disabled={!geaendert.length || speichert || !!laedt || abgleich.konflikte.length > 0} onClick={speichern}>
               {speichert ? "Speichere…" : "Speichern"}

@@ -56,3 +56,10 @@ test("Im Verlauf rückgängig: zurück in die alte Werkgruppe", async ({ verwalt
   await expect(krumen(page)).toContainText("Objekte");
   await expect(krumen(page)).not.toContainText("Köln");
 });
+
+test("Auf dem Handy bricht die Zeile um, die Seite scrollt nicht seitwärts", async ({ page, verwaltung }) => {
+  await page.setViewportSize({ width: 390, height: 760 });
+  await verwaltung("/verwaltung/werke/?werk=ob3");
+  await expect(page.getByLabel("Werk verschieben nach")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
