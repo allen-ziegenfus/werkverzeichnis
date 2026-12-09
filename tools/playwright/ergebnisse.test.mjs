@@ -29,3 +29,11 @@ test("Ohne Wert alle Werke; Werkgruppe schließt Untergruppen ein", async ({ pag
   await page.goto("/suche/?gruppe=staedte");
   await expect(page.getByRole("heading", { name: "Alle Werke: 2 Werke" })).toBeVisible();
 });
+
+test("Jahre: ein Jahr des Werks muss in der Spanne liegen", async ({ page }) => {
+  // OB3: „1980, 1985“, also nicht 1982–1983.
+  await page.goto("/suche/?von=1982&bis=1983");
+  await expect(page.getByRole("heading", { name: "Alle Werke: 0 Werke" })).toBeVisible();
+  await page.goto("/suche/?von=1984&bis=1986");
+  await expect(page.getByRole("heading", { name: "Alle Werke: 1 Werk" })).toBeVisible();
+});

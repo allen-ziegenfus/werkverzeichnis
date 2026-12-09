@@ -155,7 +155,8 @@ async function bauen() {
     MinYear: Number.MAX_VALUE, MaxYear: Number.MIN_VALUE,
     Werkgruppen: [] as any[], InvNrs: [] as string[],
     // Verlinkte Werte (#410): vergleichbare Form → Text, wie er am häufigsten geschrieben ist.
-    Links: {} as Record<string, string>,
+    // Ohne Prototyp: Ein Wert wie „__proto__“ ist sonst kein eigener Schlüssel.
+    Links: Object.create(null) as Record<string, string>,
   };
 
   for (const gruppe of gruppen) {
@@ -220,14 +221,17 @@ async function bauen() {
   const linkFelder = new Set(oeffentlich.filter(f => f.link).map(f => f.schluessel));
   const alleEintraege = [...eintraegeJe.values()].flat();
   const vorkommen = new Map<string, { werke: Set<string>, texte: Map<string, number> }>();
+  // Je Werk die vergleichbaren Werte, getrennt von seinen Feldern (ein Feld könnte „Werte“ heißen).
+  const werteJe = new Map<string, string[]>();
   for (const e of alleEintraege) {
-    e.Werte = [];
+    const eigene: string[] = [];
+    werteJe.set(e.Slug, eigene);
     for (const f of linkFelder) for (const text of alsListe(e[f === "Werkgruppe" ? "Art" : f])) {
       const k = vergleichbar(text);
       const v = vorkommen.get(k) ?? { werke: new Set(), texte: new Map() };
       v.werke.add(e.Slug); v.texte.set(text, (v.texte.get(text) ?? 0) + 1);
       vorkommen.set(k, v);
-      if (!e.Werte.includes(k)) e.Werte.push(k);
+      if (!eigene.includes(k)) eigene.push(k);
     }
   }
   for (const [k, v] of vorkommen) {
@@ -338,7 +342,7 @@ async function bauen() {
     Jahre: jahreAusloesen(e.Jahr), Slug: e.Slug, Titel: e.Titel,
     Werkgruppe: e.Werkgruppe, WerkgruppeSlug: e.WerkgruppeSlug, Thumbnail: e.Thumbnail,
     // Verlinkte Werte, vergleichbar (#410), für die Ergebnisseite.
-    ...(e.Werte.length && { Werte: e.Werte }),
+    ...(werteJe.get(e.Slug)!.length && { Werte: werteJe.get(e.Slug) }),
   })));
 
   fs.writeFileSync(`${PUBLIC}/site.json`, JSON.stringify(katalog.kuenstler));

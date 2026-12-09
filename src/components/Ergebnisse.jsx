@@ -45,9 +45,10 @@ export default function Ergebnisse() {
     return daten.werke.filter(w =>
       (!k || w.Werte?.includes(k))
       && (!mit || mit.includes(w.WerkgruppeSlug))
-      // Mit Jahren eingegrenzt fallen Werke ohne Jahr heraus.
-      && (auswahl.von === undefined || w.Jahre.some(j => j >= auswahl.von))
-      && (auswahl.bis === undefined || w.Jahre.some(j => j <= auswahl.bis)));
+      // Mit Jahren eingegrenzt fallen Werke ohne Jahr heraus; ein Jahr des Werks muss in die Spanne fallen
+      // („1980, 1985“ liegt nicht in 1982–1983).
+      && (auswahl.von === undefined && auswahl.bis === undefined
+        || w.Jahre.some(j => (auswahl.von === undefined || j >= auswahl.von) && (auswahl.bis === undefined || j <= auswahl.bis))));
   }, [daten, auswahl]);
 
   if (fehler) return <p className="my-4 text-red-700 dark:text-red-400">{fehler}</p>;
