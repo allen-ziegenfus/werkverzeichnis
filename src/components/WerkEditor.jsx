@@ -13,7 +13,7 @@ import { useEtwasUngespeichert, useUngespeichert, verlassen } from "./ungespeich
 import { adresseSetzen } from "./adresse.js";
 import VerlaufListe, { wann } from "./VerlaufListe.jsx";
 import WerkTabelle from "./WerkTabelle.jsx";
-import { feldNamen, gleicherWert, werkWert } from "./werkFeld.js";
+import { feldNamen, gleicherWert, mitFrueher, nichtZuruecknehmbar, werkWert } from "./werkFeld.js";
 import { felderVon } from "../werkverzeichnis/felder.js";
 import { INVNR_MUSTER } from "../werkverzeichnis/importPruefen.js";
 import { ANNEHMEN, ablehnen, hochladen } from "./hochladen.js";
@@ -56,7 +56,7 @@ function editorFelder(liste) {
  */
 function zuruecksetzbar(v, daten) {
   // Die Inv. Nr. ändert sich nie; beim Anlegen steht sie mit from: null im Verlauf (#179).
-  const felder = Object.entries(v.changes ?? {}).filter(([f]) => f !== "InvNr");
+  const felder = Object.entries(v.changes ?? {}).filter(([f]) => f !== "InvNr" && !nichtZuruecknehmbar(f));
   const gleich = ([f, c]) => gleicherWert(daten[f] ?? null, c.to ?? null);
   return { zurueck: felder.filter(gleich), geblieben: felder.filter(x => !gleich(x)).map(([f]) => f) };
 }
@@ -205,6 +205,17 @@ function WerkEditor({ nutzer }) {
     adresseSetzen(location.pathname + adresse + location.hash, { schritt });
   }, [adresse, zielAufgegeben]);
 
+  /**
+   * Steht das Werk jetzt in einer anderen Werkgruppe (verschoben, rückgängig, von
+   * jemand anderem, #413), folgt die Ansicht ihr; Listen und Zahlen laden neu.
+   */
+  function gruppeFolgen(w) {
+    if (!w.data?.werkgruppe || w.data.werkgruppe === aktuelleGruppe.current) return false;
+    setGruppe(w.data.werkgruppe);
+    client.invalidateQueries({ queryKey: ["werke"] });
+    return true;
+  }
+
   async function oeffnen(w) {
     // Ein anderes Werk: Upload-Fehler und nicht angehängte Datei des vorigen gehören nicht dazu.
     // Dasselbe Werk (nach dem Speichern): Der alte Verlauf bleibt stehen, bis der neue
@@ -236,7 +247,7 @@ function WerkEditor({ nutzer }) {
     geaendert: geaendert.length > 0,
     uebernehmen: (d, e) => {
       const w = { id: werk.id, data: d };
-      client.setQueryData(SCHLUESSEL.werke(gruppe), ws => ws?.map(x => x.id === w.id ? w : x));
+      if (!gruppeFolgen(w)) client.setQueryData(SCHLUESSEL.werke(gruppe), ws => ws?.map(x => x.id === w.id ? w : x));
       oeffnen(w);
       if (e) setEntwurf({ ...d, ...e });
     },
@@ -274,7 +285,8 @@ function WerkEditor({ nutzer }) {
         }
         const davor = pruefen ? werk.data : jetzt.data() ?? {};
         // Ohne Prüfung nur, was sich auf dem Server wirklich ändert.
-        const werte = typeof neu === "function" ? neu(davor) : neu;
+        // Wechselt die Werkgruppe (Verschieben, Rückgängig), merkt sich frueher die bisherige (#413).
+        const werte = mitFrueher(jetzt.data() ?? {}, typeof neu === "function" ? neu(davor) : neu);
         const felder = Object.entries(werte).filter(([f, wert]) => pruefen || !gleicherWert(davor[f] ?? null, wert ?? null));
         if (!felder.length) return;
         const changes = Object.fromEntries(felder.map(([f, wert]) =>
@@ -290,7 +302,7 @@ function WerkEditor({ nutzer }) {
       const frisch = await vomServer(ref).catch(() => getDoc(ref));
       protokoll("gespeichert", ref.path, "vom Server:", snapshot(frisch));
       const w = { id: werk.id, data: frisch.data() };
-      client.setQueryData(SCHLUESSEL.werke(gruppe), ws => ws?.map(x => x.id === w.id ? w : x));
+      if (!gruppeFolgen(w)) client.setQueryData(SCHLUESSEL.werke(gruppe), ws => ws?.map(x => x.id === w.id ? w : x));
       await oeffnen(w);
       setHinweis(meldung); abgleich.gespeichert();
       return true;
@@ -449,17 +461,15 @@ function WerkEditor({ nutzer }) {
    * In eine andere Werkgruppe (#413). Die bisherige kommt nach `frueher`: Der Build
    * leitet ihre alte Adresse auf die neue weiter. Danach zeigt die Liste die neue Gruppe.
    */
-  async function verschieben(nach) {
-    const ziel = gruppen.find(g => g.id === nach);
-    if (!ziel || !window.confirm(`Werk ${werk.data.InvNr} nach „${ziel.name}“ verschieben?\n\n`
-      + `Die Adresse auf der Website wird /${nach}/${werk.id}/; die alte leitet nach der nächsten Veröffentlichung dorthin weiter.`)) return;
-    const ok = await schreiben(davor => ({
-      werkgruppe: nach,
-      frueher: [...new Set([...(davor.frueher ?? []), davor.werkgruppe])].filter(g => g && g !== nach),
-    }), {}, `Nach „${ziel.name}“ verschoben; auf der Website mit der nächsten Veröffentlichung.`, { pruefen: false });
-    if (!ok) return;
-    setGruppe(nach);
-    client.invalidateQueries({ queryKey: ["werke"] });   // beide Listen und die Zahlen
+  function verschieben(nach) {
+    const zielGruppe = gruppen.find(g => g.id === nach);
+    const online = veroeffentlicht?.get(werk.id) && !werk.data.ausgeblendet;
+    if (!zielGruppe || !window.confirm(`Werk ${werk.data.InvNr} nach „${zielGruppe.name}“ verschieben?\n\n`
+      + (online ? `Die Adresse auf der Website wird /${nach}/${werk.id}/; die alte leitet nach der nächsten Veröffentlichung dorthin weiter.`
+        : "Auf der Website steht es noch nicht; dort erscheint es nach der nächsten Veröffentlichung in der neuen Werkgruppe."))) return;
+    // frueher setzt schreiben (mitFrueher); die Ansicht folgt (gruppeFolgen).
+    schreiben({ werkgruppe: nach }, {}, `Nach „${zielGruppe.name}“ verschoben; auf der Website mit der nächsten Veröffentlichung.`,
+      { pruefen: false });
   }
 
   /**
@@ -685,7 +695,7 @@ function WerkEditor({ nutzer }) {
             <button className={knopf} disabled={!geaendert.length || speichert}
                     onClick={() => { setEntwurf({ ...werk.data }); abgleich.verworfen(); }}>Verwerfen</button>
             <select className="ml-auto border p-1 text-sm bg-white max-w-56 disabled:bg-gray-100" value=""
-                    aria-label="Werk verschieben nach" disabled={speichert || geaendert.length > 0 || !!laedt}
+                    aria-label="Werk verschieben nach" disabled={speichert || geaendert.length > 0 || !!laedt || abgleich.konflikte.length > 0}
                     title={geaendert.length ? "Erst speichern oder verwerfen." : undefined}
                     onChange={e => verschieben(e.target.value)}>
               <option value="">Verschieben nach…</option>
@@ -767,7 +777,7 @@ function WerkEditor({ nutzer }) {
           {!verlauf && <p className="text-sm text-gray-600">Lädt…</p>}
           {verlauf?.length === 0 && <p className="text-sm text-gray-600">Noch keine Änderungen.</p>}
           {verlauf?.length > 0 && !alles && (
-            <VerlaufListe eintraege={einheitliche} ist={werk.data} gleich={gleich} name={werkFeld}
+            <VerlaufListe eintraege={einheitliche} ist={werk.data} gleich={gleich} name={werkFeld} fest={nichtZuruecknehmbar}
                           lang={f => LANG.includes(f)} bearbeitbar zuruecknehmen={zuruecknehmen}
                           gesperrt={speichert ? "Speichert…" : laedt ? "Lädt hoch…" : geaendert.length ? "Erst speichern oder verwerfen." : undefined} />
           )}

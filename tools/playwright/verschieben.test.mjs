@@ -47,7 +47,12 @@ test("Im Verlauf rückgängig: zurück in die alte Werkgruppe", async ({ verwalt
   page.on("dialog", d => d.accept());
   await page.getByLabel("Werk verschieben nach").selectOption({ label: "Städte › Köln" });
   await expect(page.getByText("Nach „Städte › Köln“ verschoben")).toBeVisible();
+  await expect(page.getByTitle("Frühere Werkgruppen auf den Stand davor setzen")).toHaveCount(0);   // wächst nur
   await page.getByTitle("Werkgruppe (Website) auf den Stand davor setzen").click();
   await expect.poll(async () => (await daten(page))["artists/k/works/ob3"].werkgruppe).toBe("objekte");
-  // frueher bleibt; der Build leitet die eigene Gruppe nicht um.
+  // Köln war schon die Adresse (nach einer Veröffentlichung): leitet jetzt weiter.
+  expect((await daten(page))["artists/k/works/ob3"].frueher).toEqual(["koeln"]);
+  // Die Ansicht folgt dem Werk zurück.
+  await expect(krumen(page)).toContainText("Objekte");
+  await expect(krumen(page)).not.toContainText("Köln");
 });

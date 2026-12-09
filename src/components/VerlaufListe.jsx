@@ -17,7 +17,8 @@ import { wann as zeit } from "./zeit.js";
 export const wann = t => zeit(t, "gerade eben");
 const wert = werkWert;
 
-export default function VerlaufListe({ eintraege, ist, gleich, name, lang, bearbeitbar, gesperrt, zuruecknehmen }) {
+/** `fest(feld)`: Felder ohne Knopf zum Zurücknehmen (frueher, #413). */
+export default function VerlaufListe({ eintraege, ist, gleich, name, lang, bearbeitbar, gesperrt, zuruecknehmen, fest = () => false }) {
   // Nur neu, wenn sich der Verlauf ändert, nicht bei jedem Tastendruck im Formular.
   const gruppen = useMemo(() => gruppieren(eintraege, gleich).filter(g => !g.verborgen), [eintraege, gleich]);
   if (!gruppen.length) return <p className="text-sm text-gray-600">Noch keine Änderungen.</p>;
@@ -44,7 +45,7 @@ export default function VerlaufListe({ eintraege, ist, gleich, name, lang, bearb
                 <b>{name(f)}</b>
                 {!lang(f) && <span><s className="text-gray-500">{wert(c.von)}</s> → {wert(c.zu)}</span>}
                 {zurueck ? <span className="text-gray-600">zurückgenommen {wann(zurueck.at)} von {zurueck.by}</span>
-                  : bearbeitbar && (
+                  : bearbeitbar && !fest(f) && (
                     <button className="underline disabled:no-underline disabled:opacity-40"
                             disabled={!!gesperrt || !moeglich}
                             title={gesperrt || (!moeglich ? "Seitdem erneut geändert." : `${name(f)} auf den Stand davor setzen`)}
