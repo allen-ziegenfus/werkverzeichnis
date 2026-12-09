@@ -15,7 +15,9 @@
       { "schluessel": "Beschreibung", "name": "Beschreibung", "lang": true, "oeffentlich": true, "archiviert": false },
       { "schluessel": "Zustand", "name": "Erhaltung", "lang": false, "oeffentlich": true, "archiviert": false },
       { "schluessel": "Standort", "name": "Standort", "lang": false, "oeffentlich": false, "archiviert": false },
-      { "schluessel": "Foto", "name": "Foto", "lang": false, "oeffentlich": true, "archiviert": true }
+      { "schluessel": "Foto", "name": "Foto", "lang": false, "oeffentlich": true, "archiviert": true },
+      { "schluessel": "Schlagworte", "name": "Schlagworte", "lang": false, "oeffentlich": true, "archiviert": false,
+        "liste": true, "link": true }
     ]
   },
   "werkgruppen": [
@@ -31,9 +33,10 @@
     { "slug": "ob1", "werkgruppe": "objekte", "InvNr": "OB1", "Titel": "Kiste mit Deckel", "Werkgruppe": "Objekt-Kasten", "Jahr": "1970",
       "Material": "Holz, bemalt", "Maße": "20 x 30 x 10 cm", "Beschreibung": "Ein Werk mit einem Bild.",
       "Zustand": "gut", "Standort": "Atelier", "Provenienz": "Sammlung der Künstlerin (Testdaten)",
-      "Foto": "archiviert, steht nicht auf der Website", "images": ["artists/test/ob1.jpg"] },
+      "Foto": "archiviert, steht nicht auf der Website", "images": ["artists/test/ob1.jpg"],
+      "Schlagworte": ["Kiste", "Holz"] },
     { "slug": "ob2-a-b", "werkgruppe": "objekte", "InvNr": "OB2 A/B", "Titel": "Zwei Teile", "Jahr": "1972-1974",
-      "Beschreibung": "Ein Werk mit zwei Bildern und einer Jahresspanne.",
+      "Beschreibung": "Ein Werk mit zwei Bildern und einer Jahresspanne.", "Schlagworte": ["Holz"],
       "images": ["artists/test/ob2a.jpg", "artists/test/ob2b.jpg"] },
     { "slug": "ob3", "werkgruppe": "objekte", "InvNr": "OB3", "Titel": "Ohne Bild", "Jahr": "1980, 1985",
       "Beschreibung": "-" },
@@ -42,7 +45,7 @@
     { "slug": "fivi1", "werkgruppe": "filme-und-video", "InvNr": "FiVi1", "Titel": "Ein Film", "Werkgruppe": "film- und videoarbeiten", "Jahr": "1990",
       "Technik": "16 mm, s/w, 12 min", "images": ["artists/test/fivi1.mp4"] },
     { "slug": "st1", "werkgruppe": "koeln", "InvNr": "ST1", "Titel": "Am Rhein", "Jahr": "1975", "frueher": ["staedte", "koeln", "x/ https://evil.example 301"] },
-    { "slug": "st2", "werkgruppe": "altstadt", "InvNr": "ST2", "Titel": "Gasse", "Jahr": "1976", "images": ["artists/test/ob2a.jpg"] }
+    { "slug": "st2", "werkgruppe": "altstadt", "InvNr": "ST2", "Titel": "Gasse", "Jahr": "1976", "images": ["artists/test/ob2a.jpg"], "Schlagworte": "Köln" }
   ],
   "seiten": [
     { "slug": "einfuhrung", "titel": "Einführung", "kategorie": "Header", "reihenfolge": 1,

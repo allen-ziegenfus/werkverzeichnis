@@ -46,7 +46,8 @@ export default function ImportSchreiben({ t, zuordnung, felder, gruppen, nutzer,
       const vorhanden = new Map(s.docs.map(d => [d.id, { data: d.data(), stand: d.data().updatedAt?.toMillis() }]));
       const finden = gruppenFinder(gruppen);
       const werke = t.daten.map(z => werkAusZeile(z, zuordnung, t, finden));
-      setGeprueft({ fuer, t, plan: pruefen(werke, vorhanden, { titel: id => gruppenTitel.get(id) ?? id }) });
+      setGeprueft({ fuer, t, plan: pruefen(werke, vorhanden, { titel: id => gruppenTitel.get(id) ?? id,
+        listen: new Set(felder.filter(f => f.liste).map(f => f.schluessel)) }) });
     } catch (e) {
       setFehler(`Die Werke ließen sich nicht laden: ${meldung(e)}`);
     } finally {
@@ -214,7 +215,7 @@ function Uebersicht({ plan, name, gruppenTitel }) {
           <ul className="pl-4">
             {Object.entries(x.aenderungen).map(([f, a]) => (
               <li key={f}><span className="text-gray-600">{name.get(f) ?? f}:</span>{" "}
-                <span className="line-through text-gray-500">{werkWert(a.von)}</span> → {a.zu}</li>
+                <span className="line-through text-gray-500">{werkWert(a.von)}</span> → {werkWert(a.zu)}</li>
             ))}
           </ul>
         </>

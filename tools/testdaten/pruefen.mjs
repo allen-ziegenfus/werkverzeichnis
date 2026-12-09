@@ -97,6 +97,16 @@ pruefe(links("dist/altstadt/st2/index.html").slice(0, 5).join(" ") === "/ /staed
   }
 }
 
+// --- Listenfelder (#410): als Text auf der Werkseite, ohne Bearbeiten auf der Seite ---
+{
+  const ob1 = fs.readFileSync("dist/objekte/ob1/index.html", "utf8");
+  pruefe(ob1.includes("Kiste, Holz"), "dist/objekte/ob1: Schlagworte „Kiste, Holz“ fehlen");
+  pruefe(!ob1.includes('data-feld="Schlagworte"'), "dist/objekte/ob1: Schlagworte lassen sich auf der Seite bearbeiten");
+  // Ein Text von vor der Umstellung gilt als ein Eintrag.
+  const st2 = JSON.parse(fs.readFileSync("public/werkgruppen.json", "utf8")).flatMap(g => g.Records).find(w => w.Slug === "st2");
+  pruefe(JSON.stringify(st2?.Schlagworte) === '["Köln"]', `st2: Schlagworte ${JSON.stringify(st2?.Schlagworte)}, erwartet ["Köln"]`);
+}
+
 // --- Eigenschaften in der Reihenfolge der Feldliste --------------------------
 const OB1 = katalog.werke.find(w => w.slug === "ob1");
 // Erwartet: öffentliche, nicht archivierte Felder der Liste, die OB1 hat, mit ihrem Namen.

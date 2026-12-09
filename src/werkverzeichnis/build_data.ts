@@ -102,6 +102,8 @@ function testdaten(datei: string): Katalog {
 }
 
 const UMLEITUNGEN_HOECHSTENS = 2000;
+/** Ein Wert als Text; Listen (#410) durch Komma getrennt. */
+const alsText = (v: string | string[] | undefined) => Array.isArray(v) ? v.join(", ") : v;
 
 /** Validierung ist der Preis einer schemalosen Quelle. Laut scheitern, nie eine Lücke zeigen. */
 const probleme: string[] = [];
@@ -186,12 +188,14 @@ async function bauen() {
         // „Werkgruppe“ ist oft eine Gattung (Luminogramm, Polaroid …); er steht als
         // „Art“ da, wenn er nicht nur den Namen wiederholt.
         Werkgruppe: gruppe.titel,
-        Art: art(werte.Werkgruppe, pfad),
+        Art: art(alsText(werte.Werkgruppe), pfad),
         // Was die Werkseite unter Eigenschaften zeigt, mit Namen aus der Feldliste.
         Eigenschaften: oeffentlich
           // Feld: der Schlüssel, für das Bearbeiten auf der Seite (#337); „Art“ ist abgeleitet, ohne.
           .map(f => f.schluessel === "Werkgruppe"
-            ? { Name: f.name, Wert: art(werte.Werkgruppe, pfad) }
+            ? { Name: f.name, Wert: art(alsText(werte.Werkgruppe), pfad) }
+            // Listenfelder (#410) als Text, ohne Bearbeiten auf der Seite.
+            : Array.isArray(werte[f.schluessel]) ? { Name: f.name, Wert: (werte[f.schluessel] as string[]).join(", ") }
             : { Name: f.name, Wert: werte[f.schluessel], Feld: f.schluessel })
           .filter(e => e.Wert !== undefined),
         Bilder: bilder,

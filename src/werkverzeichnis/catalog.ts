@@ -32,6 +32,10 @@ export interface Feld {
   lang: boolean;
   oeffentlich: boolean;
   archiviert: boolean;
+  /** Mehrere Werte je Werk (#410). */
+  liste?: boolean;
+  /** Werte, die mehrere Werke teilen, werden auf der Website Links (#410). */
+  link?: boolean;
 }
 
 export type Werk = {
@@ -42,8 +46,8 @@ export type Werk = {
   frueher?: string[];
   /** In der Verwaltung ausgeblendet (#181); der Bau lässt es aus. */
   ausgeblendet?: true;
-  /** Die Werte der Felder aus der Feldliste, auch interner; was davon ins JSON geht, entscheidet der Bau. */
-  werte: Record<string, string>;
+  /** Die Werte der Felder aus der Feldliste, auch interner; was davon ins JSON geht, entscheidet der Bau. Listenfelder (#410) als Liste. */
+  werte: Record<string, string | string[]>;
 };
 
 export interface Seite {
@@ -94,13 +98,27 @@ const wert = (v: unknown) => typeof v === "number" ? String(v) : typeof v === "s
  * Werte als Text und Zahlen (Ja/Nein, Listen …, etwa aus einem Import) fallen
  * weg; `melden` bekommt dann den Schlüssel.
  */
-export function werteVon(d: Record<string, unknown>, felder: Feld[], melden = (_: string) => {}): Record<string, string> {
+export function werteVon(d: Record<string, unknown>, felder: Feld[], melden = (_: string) => {}): Record<string, string | string[]> {
+  const ergebnis: Record<string, string | string[]> = {};
   for (const f of felder) {
     const v = d[f.schluessel];
-    if (v != null && typeof v !== "string" && typeof v !== "number") melden(f.schluessel);
+    if (f.liste) {
+      // Eine Liste von Texten (#410); ein Text von vor der Umstellung ist ein Eintrag.
+      if (v != null && !Array.isArray(v) && typeof v !== "string") melden(f.schluessel);
+      const liste = (Array.isArray(v) ? v : [v]).map(wert).filter((x): x is string => x !== undefined).map(x => x.trim());
+      if (Array.isArray(v) && liste.length !== v.length && v.some(x => x != null && typeof x !== "string" && typeof x !== "number")) melden(f.schluessel);
+      if (liste.length) ergebnis[f.schluessel] = [...new Set(liste)];
+      continue;
+    }
+    if (v != null && typeof v !== "string" && typeof v !== "number") {
+      // Eine Liste in einem Textfeld (Feld war eine Liste): als Text, sonst melden.
+      if (Array.isArray(v) && v.every(x => typeof x === "string")) { if (v.length) ergebnis[f.schluessel] = v.join(", "); continue; }
+      melden(f.schluessel);
+    }
+    const w = wert(v);
+    if (w !== undefined) ergebnis[f.schluessel] = w;
   }
-  return Object.fromEntries(felder.map(f => [f.schluessel, wert(d[f.schluessel])])
-    .filter((e): e is [string, string] => e[1] !== undefined));
+  return ergebnis;
 }
 
 /**

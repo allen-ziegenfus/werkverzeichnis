@@ -6,7 +6,7 @@ import { useUngespeichert } from "./ungespeichert.js";
 
 /**
  * Die Felder der Werke bearbeiten (#256): umbenennen, ordnen, neu anlegen,
- * mehrzeilig, öffentlich oder intern, archivieren. Gespeichert wird mit den
+ * mehrzeilig oder Liste (#410), öffentlich oder intern, als Link, archivieren. Gespeichert wird mit den
  * übrigen Einstellungen. Archivieren entfernt nichts: Die Werte bleiben am Werk
  * und kommen mit „Wiederherstellen“ zurück.
  */
@@ -104,15 +104,26 @@ export default function FelderBearbeiten({ felder, setFelder, gespeichert, werte
                 )}
               </div>
             </div>
-            <label className="text-sm flex items-center gap-1">
-              <input type="checkbox" checked={f.lang} disabled={gesperrt}
+            <label className="text-sm flex items-center gap-1" title={f.liste ? "Eine Liste ist nie mehrzeilig." : undefined}>
+              <input type="checkbox" checked={f.lang && !f.liste} disabled={gesperrt || !!f.liste}
                      onChange={e => aendern(f.schluessel, { lang: e.target.checked })} />
               mehrzeilig
+            </label>
+            <label className="text-sm flex items-center gap-1" title="Mehrere Werte je Werk, etwa Schlagworte">
+              <input type="checkbox" checked={!!f.liste} disabled={gesperrt}
+                     onChange={e => aendern(f.schluessel, { liste: e.target.checked, ...(e.target.checked && { lang: false }) })} />
+              Liste
             </label>
             <label className="text-sm flex items-center gap-1">
               <input type="checkbox" checked={f.oeffentlich} disabled={gesperrt}
                      onChange={e => aendern(f.schluessel, { oeffentlich: e.target.checked })} />
               auf der Website
+            </label>
+            <label className="text-sm flex items-center gap-1"
+                   title={f.oeffentlich ? "Werte, die mehrere Werke teilen, werden auf der Website zu Links." : "Nur für Felder auf der Website."}>
+              <input type="checkbox" checked={!!f.link && f.oeffentlich} disabled={gesperrt || !f.oeffentlich}
+                     onChange={e => aendern(f.schluessel, { link: e.target.checked })} />
+              als Link
             </label>
             <span className="ml-auto flex gap-2">
               {gespeichert.has(f.schluessel) && (

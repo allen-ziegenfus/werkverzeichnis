@@ -95,6 +95,27 @@ export const useWerteJeFeld = schluessel => useQuery({
 });
 
 /**
+ * Die Werte eines Listenfelds (#410) über alle Werke, als Vorschläge: nach
+ * Häufigkeit, dann Alphabet. Eine Abfrage über die Werke mit dem Feld; der
+ * Cache hält sie, bis jemand speichert (invalidate ["werke"]).
+ */
+export const useListenWerte = schluessel => useQuery({
+  queryKey: ["werke", "listenWerte", schluessel],
+  enabled: !!schluessel,
+  staleTime: 5 * 60_000,
+  queryFn: async () => {
+    const zahl = new Map();
+    for (const d of (await getDocs(query(collection(kuenstler, "works"), orderBy(schluessel)))).docs) {
+      const v = d.get(schluessel);
+      for (const w of Array.isArray(v) ? v : typeof v === "string" ? [v] : []) {
+        if (typeof w === "string" && w.trim()) zahl.set(w.trim(), (zahl.get(w.trim()) ?? 0) + 1);
+      }
+    }
+    return [...zahl].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "de")).map(([w]) => w);
+  },
+});
+
+/**
  * Für Direktlinks (?werk=, ?seite=): findet `finden` in einer Liste aus dem
  * Cache nichts, kann das Ziel neu sein. Dann einmal neu laden, erst danach aufgeben.
  */
