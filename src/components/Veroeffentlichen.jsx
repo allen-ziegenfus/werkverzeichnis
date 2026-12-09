@@ -75,7 +75,9 @@ export function netto(history, seitenverlauf) {
     seiten.set(e.seite, s);
   }
   return {
-    werke: [...werke.values()].filter(w => w.angelegt ? !w.felder.ausgeblendet?.to : Object.keys(w.felder).length),
+    // Nur frueher geändert (hin und zurück verschoben, #413): auf der Website ändert sich nichts.
+    werke: [...werke.values()].filter(w => w.angelegt ? !w.felder.ausgeblendet?.to
+      : Object.keys(w.felder).some(f => !nichtZuruecknehmbar(f))),
     seiten: [...seiten.values()].filter(s => !seitenGleich(s.vorher, s.nachher)),
   };
 }

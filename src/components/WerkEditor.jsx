@@ -463,7 +463,8 @@ function WerkEditor({ nutzer }) {
    */
   function verschieben(nach) {
     const zielGruppe = gruppen.find(g => g.id === nach);
-    const online = veroeffentlicht?.get(werk.id) && !werk.data.ausgeblendet;
+    // Solange searchData.json lädt, unbekannt: dann der Satz für Veröffentlichte.
+    const online = (!veroeffentlicht || veroeffentlicht.has(werk.id)) && !werk.data.ausgeblendet;
     if (!zielGruppe || !window.confirm(`Werk ${werk.data.InvNr} nach „${zielGruppe.name}“ verschieben?\n\n`
       + (online ? `Die Adresse auf der Website wird /${nach}/${werk.id}/; die alte leitet nach der nächsten Veröffentlichung dorthin weiter.`
         : "Auf der Website steht es noch nicht; dort erscheint es nach der nächsten Veröffentlichung in der neuen Werkgruppe."))) return;
