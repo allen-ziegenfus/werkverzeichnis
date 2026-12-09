@@ -12,7 +12,9 @@ const JE_SEITE = 48;
 function auswahlLesen() {
   const p = new URLSearchParams(location.search);
   const zahl = k => (/^\d{1,4}$/.test(p.get(k) ?? "") ? Number(p.get(k)) : undefined);
-  return { wert: p.get("wert") ?? "", von: zahl("von"), bis: zahl("bis"), gruppe: p.get("gruppe") ?? "" };
+  // Vertauscht (von nach bis): in die richtige Reihenfolge.
+  const [von, bis] = zahl("von") > zahl("bis") ? [zahl("bis"), zahl("von")] : [zahl("von"), zahl("bis")];
+  return { wert: p.get("wert") ?? "", von, bis, gruppe: p.get("gruppe") ?? "" };
 }
 
 export default function Ergebnisse() {
@@ -29,6 +31,7 @@ export default function Ergebnisse() {
 
   function aendern(neu) {
     const a = { ...auswahl, ...neu };
+    if (a.von !== undefined && a.bis !== undefined && a.von > a.bis) [a.von, a.bis] = [a.bis, a.von];
     setAuswahl(a); setAnzahl(JE_SEITE);
     // Nicht p.size: Das kennen Safari vor 17 und ältere Browser nicht.
     const q = String(new URLSearchParams(Object.entries(a).filter(([, v]) => v !== undefined && v !== "")));

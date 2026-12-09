@@ -16,7 +16,7 @@ const BILDER_VON = process.env.BILDER_VON;
 
 // https://astro.build/config
 export default defineConfig({
-  integrations: [react(), sitemap({ filter: (page) => !page.includes("/verwaltung/") && !page.includes("/suche/") })],
+  integrations: [react(), sitemap({ filter: (page) => !/^\/(verwaltung|suche)\//.test(new URL(page).pathname) })],
   site: process.env.SITE,
   // Wie bis Astro 6: Leerraum zwischen Elementen bleibt (Astro 7 entfernt ihn
   // sonst auch zwischen Inline-Elementen, etwa in Menü und Eigenschaften).
