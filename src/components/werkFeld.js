@@ -2,7 +2,9 @@
  * Anzeige von Werkfeldern und ihrer Werte: Felder außerhalb des Formulars (#181,
  * #180), und der Freitext „Werkgruppe“ als „Art“ (#189).
  */
-export const werkFeld = f => ({ ausgeblendet: "Ausgeblendet", Werkgruppe: "Art", images: "Bilder" })[f] ?? f;
+export const werkFeld = f => ({ ausgeblendet: "Ausgeblendet", Werkgruppe: "Art", images: "Bilder",
+  // Verschieben (#413): die Werkgruppe auf der Website, nicht der Freitext „Werkgruppe“.
+  werkgruppe: "Werkgruppe (Website)", frueher: "Frühere Werkgruppen" })[f] ?? f;
 /** Wie werkFeld, mit den Namen aus der Feldliste (#257), auch archivierter Felder. */
 export function feldNamen(felder) {
   const namen = new Map(felder.map(f => [f.schluessel, f.name]));

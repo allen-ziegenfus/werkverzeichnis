@@ -446,6 +446,23 @@ function WerkEditor({ nutzer }) {
   }
 
   /**
+   * In eine andere Werkgruppe (#413). Die bisherige kommt nach `frueher`: Der Build
+   * leitet ihre alte Adresse auf die neue weiter. Danach zeigt die Liste die neue Gruppe.
+   */
+  async function verschieben(nach) {
+    const ziel = gruppen.find(g => g.id === nach);
+    if (!ziel || !window.confirm(`Werk ${werk.data.InvNr} nach „${ziel.name}“ verschieben?\n\n`
+      + `Die Adresse auf der Website wird /${nach}/${werk.id}/; die alte leitet nach der nächsten Veröffentlichung dorthin weiter.`)) return;
+    const ok = await schreiben(davor => ({
+      werkgruppe: nach,
+      frueher: [...new Set([...(davor.frueher ?? []), davor.werkgruppe])].filter(g => g && g !== nach),
+    }), {}, `Nach „${ziel.name}“ verschoben; auf der Website mit der nächsten Veröffentlichung.`, { pruefen: false });
+    if (!ok) return;
+    setGruppe(nach);
+    client.invalidateQueries({ queryKey: ["werke"] });   // beide Listen und die Zahlen
+  }
+
+  /**
    * Setzt die Felder eines Verlaufseintrags auf ihren alten Wert zurück, als neue
    * Änderung (der Verlauf bleibt vollständig). Nur Felder, die seitdem niemand
    * mehr geändert hat; die anderen bleiben, wie sie sind.
@@ -667,7 +684,14 @@ function WerkEditor({ nutzer }) {
             </button>
             <button className={knopf} disabled={!geaendert.length || speichert}
                     onClick={() => { setEntwurf({ ...werk.data }); abgleich.verworfen(); }}>Verwerfen</button>
-            <button className={knopf + " ml-auto"} disabled={speichert || geaendert.length > 0}
+            <select className="ml-auto border p-1 text-sm bg-white max-w-56 disabled:bg-gray-100" value=""
+                    aria-label="Werk verschieben nach" disabled={speichert || geaendert.length > 0 || !!laedt}
+                    title={geaendert.length ? "Erst speichern oder verwerfen." : undefined}
+                    onChange={e => verschieben(e.target.value)}>
+              <option value="">Verschieben nach…</option>
+              {gruppen?.filter(g => g.id !== werk.data.werkgruppe).map(g => <option key={g.id} value={g.id}>{g.name}</option>)}
+            </select>
+            <button className={knopf} disabled={speichert || geaendert.length > 0}
                     title={geaendert.length ? "Erst speichern oder verwerfen." : undefined}
                     onClick={() => ausblenden(!werk.data.ausgeblendet)}>
               {werk.data.ausgeblendet ? "Einblenden" : "Ausblenden"}

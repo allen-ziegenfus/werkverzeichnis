@@ -23,6 +23,7 @@ pnpm-debug.log*
 
 public/*.json
 public/robots.txt
+public/_redirects
 
 # leftovers of the old Drive build
 .cache/

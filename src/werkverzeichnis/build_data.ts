@@ -98,8 +98,10 @@ function testdaten(datei: string): Katalog {
   return { ...d, kuenstler, felder, probleme: [],
     medien: new Map(Object.entries(d.medien)), pfade: new Map(Object.entries(d.pfade)),
     werke: d.werke.map((w: any): Werk => ({ slug: w.slug, werkgruppe: w.werkgruppe, InvNr: w.InvNr, Titel: w.Titel,
-      images: w.images, ...(w.ausgeblendet === true && { ausgeblendet: true }), werte: werteVon(w, felder) })) };
+      images: w.images, ...(w.frueher && { frueher: w.frueher }), ...(w.ausgeblendet === true && { ausgeblendet: true }), werte: werteVon(w, felder) })) };
 }
+
+const UMLEITUNGEN_HOECHSTENS = 2000;
 
 /** Validierung ist der Preis einer schemalosen Quelle. Laut scheitern, nie eine Lücke zeigen. */
 const probleme: string[] = [];
@@ -287,6 +289,15 @@ async function bauen() {
   if (suchMetadaten.MinYear > suchMetadaten.MaxYear) Object.assign(suchMetadaten, { MinYear: null, MaxYear: null });
   fs.writeFileSync(`${PUBLIC}/searchMetadata.json`, JSON.stringify(suchMetadaten));
   fs.writeFileSync(`${PUBLIC}/pages.json`, JSON.stringify(seiten));
+  // Verschobene Werke (#413): alte Adresse → neue, für Cloudflare Pages, mit und
+  // ohne Schrägstrich am Ende. Pages liest höchstens 2000 Zeilen.
+  const umleitungen = sichtbar.flatMap(w => (w.frueher ?? [])
+    .filter(alt => alt !== w.werkgruppe)
+    .flatMap(alt => [`/${alt}/${w.slug}/ /${w.werkgruppe}/${w.slug}/ 301`, `/${alt}/${w.slug} /${w.werkgruppe}/${w.slug}/ 301`]));
+  if (umleitungen.length > UMLEITUNGEN_HOECHSTENS) {
+    console.warn(`\n${umleitungen.length / 2} alte Adressen verschobener Werke, nur ${UMLEITUNGEN_HOECHSTENS / 2} leiten weiter (Grenze von Cloudflare Pages).`);
+  }
+  fs.writeFileSync(`${PUBLIC}/_redirects`, umleitungen.slice(0, UMLEITUNGEN_HOECHSTENS).map(z => z + "\n").join(""));
   fs.writeFileSync(`${PUBLIC}/robots.txt`,
     `User-agent: *\nAllow: /\n\nSitemap: ${env.SITE}/sitemap-index.xml\n`);
 
