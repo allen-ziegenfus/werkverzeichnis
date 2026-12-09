@@ -19,6 +19,7 @@ import { marked } from "marked";
 import { firestoreKatalog, werteVon, type Katalog, type Medium, type Werk } from "./catalog.js";
 import { felderVon } from "./felder.js";
 import { alsBaum } from "./baum.js";
+import { alsListe, ergebnisAdresse, vergleichbar } from "./werte.js";
 
 // AUSGABE: anderes Verzeichnis, für die Prüfung ohne Feldliste (tools/testdaten/pruefen.mjs, #322).
 const PUBLIC = process.env.AUSGABE ?? "./public";
@@ -153,6 +154,8 @@ async function bauen() {
   const suchMetadaten = {
     MinYear: Number.MAX_VALUE, MaxYear: Number.MIN_VALUE,
     Werkgruppen: [] as any[], InvNrs: [] as string[],
+    // Verlinkte Werte (#410): vergleichbare Form → Text, wie er am häufigsten geschrieben ist.
+    Links: {} as Record<string, string>,
   };
 
   for (const gruppe of gruppen) {
@@ -193,10 +196,10 @@ async function bauen() {
         Eigenschaften: oeffentlich
           // Feld: der Schlüssel, für das Bearbeiten auf der Seite (#337); „Art“ ist abgeleitet, ohne.
           .map(f => f.schluessel === "Werkgruppe"
-            ? { Name: f.name, Wert: art(alsText(werte.Werkgruppe), pfad) }
+            ? { Name: f.name, Wert: art(alsText(werte.Werkgruppe), pfad), _f: f.schluessel }
             // Listenfelder (#410) als Text, ohne Bearbeiten auf der Seite.
-            : Array.isArray(werte[f.schluessel]) ? { Name: f.name, Wert: (werte[f.schluessel] as string[]).join(", ") }
-            : { Name: f.name, Wert: werte[f.schluessel], Feld: f.schluessel })
+            : Array.isArray(werte[f.schluessel]) ? { Name: f.name, Wert: (werte[f.schluessel] as string[]).join(", "), _f: f.schluessel }
+            : { Name: f.name, Wert: werte[f.schluessel], Feld: f.schluessel, _f: f.schluessel })
           .filter(e => e.Wert !== undefined),
         Bilder: bilder,
         Thumbnail: vorschaubild(bilder[0]),
@@ -209,6 +212,41 @@ async function bauen() {
 
     eintraegeJe.set(gruppe.slug, eintraege);
   }
+
+  // --- Verlinkte Werte (#410) ---------------------------------------------------
+  // Felder mit „als Link“: Ein Wert, den mindestens zwei sichtbare Werke haben
+  // (gleich bis auf Schreibweise, werte.js), wird auf der Werkseite ein Link auf
+  // die Ergebnisseite. Solche Felder lassen sich auf der Seite nicht bearbeiten.
+  const linkFelder = new Set(oeffentlich.filter(f => f.link).map(f => f.schluessel));
+  const alleEintraege = [...eintraegeJe.values()].flat();
+  const vorkommen = new Map<string, { werke: Set<string>, texte: Map<string, number> }>();
+  for (const e of alleEintraege) {
+    e.Werte = [];
+    for (const f of linkFelder) for (const text of alsListe(e[f === "Werkgruppe" ? "Art" : f])) {
+      const k = vergleichbar(text);
+      const v = vorkommen.get(k) ?? { werke: new Set(), texte: new Map() };
+      v.werke.add(e.Slug); v.texte.set(text, (v.texte.get(text) ?? 0) + 1);
+      vorkommen.set(k, v);
+      if (!e.Werte.includes(k)) e.Werte.push(k);
+    }
+  }
+  for (const [k, v] of vorkommen) {
+    suchMetadaten.Links[k] = [...v.texte].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "de"))[0][0];
+  }
+  for (const e of alleEintraege) {
+    for (const eig of e.Eigenschaften) {
+      if (linkFelder.has(eig._f)) {
+        delete eig.Feld;
+        eig.Links = alsListe(eig._f === "Werkgruppe" ? e.Art : e[eig._f]).map(text => {
+          const v = vorkommen.get(vergleichbar(text))!;
+          return v.werke.size > 1 ? { Text: text, Href: ergebnisAdresse(suchMetadaten.Links[vergleichbar(text)]) } : { Text: text };
+        });
+      }
+      delete eig._f;
+    }
+  }
+  const belegt = ["suche", "allgemein", "verwaltung", "bilder"].filter(s => gruppen.some(g => g.slug === s));
+  for (const s of belegt) probleme.push(`Werkgruppe ${s}: diese Kennung hat schon eine Seite der Website`);
 
   for (const gruppe of gruppen) {
     const eintraege = eintraegeJe.get(gruppe.slug)!;
@@ -299,6 +337,8 @@ async function bauen() {
     InvNr: e.InvNr, Beschreibung: alsText(e.Beschreibung), Jahr: alsText(e.Jahr),
     Jahre: jahreAusloesen(e.Jahr), Slug: e.Slug, Titel: e.Titel,
     Werkgruppe: e.Werkgruppe, WerkgruppeSlug: e.WerkgruppeSlug, Thumbnail: e.Thumbnail,
+    // Verlinkte Werte, vergleichbar (#410), für die Ergebnisseite.
+    ...(e.Werte.length && { Werte: e.Werte }),
   })));
 
   fs.writeFileSync(`${PUBLIC}/site.json`, JSON.stringify(katalog.kuenstler));

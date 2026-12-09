@@ -65,7 +65,7 @@ const { werk, slug, workSlug, pfad, nachher, vorher } = Astro.props;
       />
       {/* Die öffentlichen Felder aus der Feldliste, in ihrer Reihenfolge (#258);
           data-feld für das Bearbeiten auf der Seite (#337). */}
-      {werk.Eigenschaften.map(e => <Eigenschaft titel={e.Name} wert={e.Wert} feld={e.Feld} />)}
+      {werk.Eigenschaften.map(e => <Eigenschaft titel={e.Name} wert={e.Wert} feld={e.Feld} links={e.Links} />)}
     </div>
     <div class="lg:ml-2 w-full lg:w-1/2">
       <div class="m-2 flex flex-row text-4xl justify-around">

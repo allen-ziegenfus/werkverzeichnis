@@ -1,0 +1,15 @@
+---
+import einstellungen from "../../public/site.json";
+import Layout from "../layouts/Layout.astro";
+import Ergebnisse from "../components/Ergebnisse.jsx";
+---
+
+<Layout titel={"Suche - " + einstellungen.websiteTitel}>
+  <main>
+    <nav class="print:hidden" aria-label="Brotkrumen">
+      <a class="text-blue-800 dark:text-blue-400" href="/">Startseite</a>&nbsp; / &nbsp;Suche
+    </nav>
+    {/* Die Auswahl steht in der Adresse (#410): ?wert=Köln&von=1970&bis=1980&gruppe=staedte */}
+    <Ergebnisse client:only="react" />
+  </main>
+</Layout>
