@@ -11,7 +11,7 @@ export function seitenAus(env) {
       && Object.entries(seiten).every(([k, t]) => /^[a-z0-9][a-z0-9-]*$/.test(k) && typeof t === "string" && t);
     if (!gueltig) throw new Error(`SEITEN in gcf/.env ist keine Zuordnung Künstler:in → Trigger: ${env.SEITEN}`);
     // Die Künstler:in des Projekts (KUENSTLER) gehört immer dazu; sonst fehlten ihr Veröffentlichen und ihre Migrationen still.
-    if (env.KUENSTLER && !(env.KUENSTLER in seiten)) throw new Error(`SEITEN in gcf/.env ohne „${env.KUENSTLER}“ (KUENSTLER)`);
+    if (env.KUENSTLER && !Object.hasOwn(seiten, env.KUENSTLER)) throw new Error(`SEITEN in gcf/.env ohne „${env.KUENSTLER}“ (KUENSTLER)`);
     return seiten;
   }
   return env.KUENSTLER ? { [env.KUENSTLER]: `werkverzeichnis-${env.BRANCH}` } : {};
