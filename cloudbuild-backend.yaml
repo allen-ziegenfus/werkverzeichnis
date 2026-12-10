@@ -32,9 +32,11 @@ steps:
       # Funktionen erst löschen, ein gescheiterter Deploy einmal wiederholen (#169).
       # MALLOC_ARENA_MAX: weniger glibc-Arenen, gegen Fragmentierung mit sharp-Threads (#299).
       # SEITEN (#409): die Websites des Projekts, JSON Künstler:in → Trigger; leer wie bisher eine.
+      # SEITEN nur, wenn gesetzt: kein leerer Wert in der Umgebung der Funktionen.
       - >-
-        printf "KUENSTLER=%s\nBRANCH=%s\nBUCKET=%s\nR2_BUCKET=%s\nSEITEN='%s'\nMALLOC_ARENA_MAX=2\n"
-        '${_ARTIST}' '$BRANCH_NAME' '${_BUCKET}' '${_R2_BUCKET}' '${_SEITEN}' > gcf/.env
+        { printf 'KUENSTLER=%s\nBRANCH=%s\nBUCKET=%s\nR2_BUCKET=%s\nMALLOC_ARENA_MAX=2\n'
+        '${_ARTIST}' '$BRANCH_NAME' '${_BUCKET}' '${_R2_BUCKET}';
+        if [ -n '${_SEITEN}' ]; then printf "SEITEN='%s'\n" '${_SEITEN}'; fi; } > gcf/.env
         && (cd gcf && npm ci)
         && PROJEKT=$PROJECT_ID node tools/funktionen_aufraeumen.mjs
         && deploy() { npx --yes firebase-tools@15.34.1 deploy --only functions
@@ -50,8 +52,9 @@ steps:
     args:
       - -c
       - >-
-        for k in $$(node -e 'import("./seiten.js").then(m => console.log(Object.keys(m.seitenAus(process.env)).join(" ")))');
-        do echo "== $$k"; KUENSTLER=$$k node migrieren.js || exit 1; done
+        seiten=$$(node -e 'import("./seiten.js").then(m => console.log(Object.keys(m.seitenAus(process.env)).join(" ")))') || exit 1;
+        [ -n "$$seiten" ] || { echo "Keine Künstler:in für die Migrationen (_ARTIST, _SEITEN)."; exit 1; };
+        for k in $$seiten; do echo "== $$k"; KUENSTLER=$$k node migrieren.js || exit 1; done
     env:
       - KUENSTLER=${_ARTIST}
       - BRANCH=$BRANCH_NAME
