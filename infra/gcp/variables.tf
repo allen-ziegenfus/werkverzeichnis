@@ -120,3 +120,14 @@ variable "weitere_seiten" {
     error_message = "Kennungen weiterer Websites: Kleinbuchstaben, Ziffern, Bindestrich, höchstens 30 Zeichen; nicht „haupt“."
   }
 }
+
+variable "pages_branch" {
+  description = <<-EOT
+    Pages-Branch, auf den die Seiten dieses Projekts deployen; ohne den
+    Git-Branch (var.branch). Beim Umzug einer Website in ein anderes Projekt
+    (#409) z. B. "test": Das neue Projekt baut auf eine Vorschauadresse, bis es
+    die Live-Seite übernimmt.
+  EOT
+  type        = string
+  default     = null
+}
