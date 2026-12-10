@@ -97,3 +97,22 @@ variable "web_adressen" {
   type        = list(string)
   default     = []
 }
+
+variable "weitere_seiten" {
+  description = <<-EOT
+    Weitere Websites in diesem Projekt (#409), je Künstler:in (Kennung in
+    Firestore): Adresse, Pages-Projekt und Referrer-Muster für den Web-Schlüssel.
+    Die erste Website kommt weiter aus kuenstler, seiten_url, pages_projekt und
+    web_adressen. Jede weitere bekommt den Trigger werkverzeichnis-<kuenstler>-<branch>.
+  EOT
+  type = map(object({
+    seiten_url    = string
+    pages_projekt = string
+    web_adressen  = optional(list(string), [])
+  }))
+  default = {}
+  validation {
+    condition     = alltrue([for k in keys(var.weitere_seiten) : can(regex("^[a-z0-9][a-z0-9-]*$", k)) && k != "haupt"])
+    error_message = "Kennungen weiterer Websites: Kleinbuchstaben, Ziffern, Bindestrich; nicht „haupt“."
+  }
+}
