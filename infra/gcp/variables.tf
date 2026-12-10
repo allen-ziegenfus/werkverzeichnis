@@ -97,3 +97,26 @@ variable "web_adressen" {
   type        = list(string)
   default     = []
 }
+
+variable "weitere_seiten" {
+  description = <<-EOT
+    Weitere Websites in diesem Projekt (#409), je Künstler:in (Kennung in
+    Firestore): Adresse, Pages-Projekt und Referrer-Muster für den Web-Schlüssel.
+    Die erste Website kommt weiter aus kuenstler, seiten_url, pages_projekt und
+    web_adressen. Jede weitere bekommt den Trigger werkverzeichnis-seite-<kuenstler>-<branch>
+    (eigener Präfix: kollidiert nicht mit werkverzeichnis-backend-… und -regeln-pr-…).
+    Pages-Projekt und Bilder in R2 kommen aus infra/cloudflare (noch nicht für mehrere
+    Websites eines Projekts, #409); die Anmeldedomain von Hand (#142).
+  EOT
+  type = map(object({
+    seiten_url    = string
+    pages_projekt = string
+    web_adressen  = optional(list(string), [])
+  }))
+  default = {}
+  validation {
+    # Triggernamen haben höchstens 64 Zeichen: werkverzeichnis-seite- (22) + Kennung + -<branch>.
+    condition     = alltrue([for k in keys(var.weitere_seiten) : can(regex("^[a-z0-9][a-z0-9-]*$", k)) && k != "haupt" && length(k) <= 30])
+    error_message = "Kennungen weiterer Websites: Kleinbuchstaben, Ziffern, Bindestrich, höchstens 30 Zeichen; nicht „haupt“."
+  }
+}

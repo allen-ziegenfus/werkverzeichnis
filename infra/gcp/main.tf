@@ -37,13 +37,14 @@ resource "google_apikeys_key" "web" {
 
   restrictions {
     browser_key_restrictions {
-      allowed_referrers = concat(var.web_adressen, [
+      # Auch die Adressen weiterer Websites im Projekt (#409).
+      allowed_referrers = distinct(concat(var.web_adressen, flatten([for s in values(var.weitere_seiten) : s.web_adressen]), [
         "https://${var.projekt_id}.firebaseapp.com/*",
         "https://${var.projekt_id}.web.app/*",
         "http://localhost/*",
         "http://localhost:4321/*", # astro dev
         "http://localhost:4322/*", # astro preview
-      ])
+      ]))
     }
     dynamic "api_targets" {
       for_each = ["identitytoolkit.googleapis.com", "securetoken.googleapis.com", "firestore.googleapis.com"]
@@ -336,9 +337,36 @@ resource "google_cloudbuildv2_repository" "repo" {
   remote_uri        = "https://github.com/${var.github_repo}.git"
 }
 
+# Die Websites des Projekts (#409): die erste aus den bisherigen Variablen, mit
+# ihrem bisherigen Trigger; weitere aus weitere_seiten.
+locals {
+  seiten = merge(
+    { haupt = { kuenstler = var.kuenstler, seiten_url = var.seiten_url, pages_projekt = var.pages_projekt, trigger = "werkverzeichnis-${var.branch}" } },
+    { for k, s in var.weitere_seiten : k => {
+      kuenstler = k, seiten_url = s.seiten_url, pages_projekt = s.pages_projekt, trigger = "werkverzeichnis-seite-${k}-${var.branch}"
+    } },
+  )
+}
+
+# Vor #409 gab es nur diesen einen Trigger; er ist jetzt der der ersten Website.
+# Nicht entfernen: Ein Plan ohne andere Änderungen wendet den Umzug nicht an
+# (alle.sh: „nichts zu tun“), der State kann also noch die alte Adresse haben.
+moved {
+  from = google_cloudbuild_trigger.seite
+  to   = google_cloudbuild_trigger.seite["haupt"]
+}
+
 resource "google_cloudbuild_trigger" "seite" {
-  name            = "werkverzeichnis-${var.branch}"
-  description     = "Seite aus Firestore nach Cloudflare Pages (Push auf ${var.branch} oder Veröffentlichen)"
+  for_each = local.seiten
+  name     = each.value.trigger
+  lifecycle {
+    precondition {
+      condition     = !contains(keys(var.weitere_seiten), var.kuenstler)
+      error_message = "weitere_seiten enthält „${var.kuenstler}“; das ist schon die erste Website des Projekts (kuenstler)."
+    }
+  }
+  # Für die erste Website unverändert wie vor #409.
+  description     = each.key == "haupt" ? "Seite aus Firestore nach Cloudflare Pages (Push auf ${var.branch} oder Veröffentlichen)" : "Seite ${each.value.kuenstler} aus Firestore nach Cloudflare Pages (Push auf ${var.branch} oder Veröffentlichen)"
   location        = var.region
   filename        = "cloudbuild.yaml"
   service_account = google_service_account.konto["werkverzeichnis-build"].id
@@ -358,10 +386,10 @@ resource "google_cloudbuild_trigger" "seite" {
   }
 
   substitutions = {
-    _SITE                  = var.seiten_url
-    _ARTIST                = var.kuenstler
+    _SITE                  = each.value.seiten_url
+    _ARTIST                = each.value.kuenstler
     _FIRESTORE_DATABASE    = var.firestore_datenbank
-    _PAGES_PROJECT         = var.pages_projekt
+    _PAGES_PROJECT         = each.value.pages_projekt
     _CLOUDFLARE_ACCOUNT_ID = var.cloudflare_konto_id
 
     # Für firebaseClient.js; öffentlich, eingeschränkt auf die Adressen der Seite (#43, #109).
@@ -391,12 +419,17 @@ resource "google_cloudbuild_trigger" "backend" {
     }
   }
 
-  substitutions = {
+  substitutions = merge({
     _FIRESTORE_DATABASE = var.firestore_datenbank
     _ARTIST             = var.kuenstler # für gcf/.env (#109)
     _BUCKET             = local.bucket  # für gcf/.env (#137)
     _R2_BUCKET          = var.bilder_bucket
-  }
+    },
+    # Mehrere Websites (#409): Künstler:in → Trigger, für publish.js und die
+    # Migrationen (gcf/seiten.js). Mit nur einer bleibt es wie vorher.
+    length(var.weitere_seiten) == 0 ? {} : {
+      _SEITEN = jsonencode({ for s in values(local.seiten) : s.kuenstler => s.trigger })
+  })
 }
 
 # Regeltests in jedem PR, der Regeln oder Berechtigungen ändert (#320), als
