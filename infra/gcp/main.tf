@@ -385,7 +385,7 @@ resource "google_cloudbuild_trigger" "seite" {
     }
   }
 
-  substitutions = {
+  substitutions = merge({
     _SITE                  = each.value.seiten_url
     _ARTIST                = each.value.kuenstler
     _FIRESTORE_DATABASE    = var.firestore_datenbank
@@ -397,7 +397,10 @@ resource "google_cloudbuild_trigger" "seite" {
     _BUCKET           = local.bucket # für den Build (#137)
     # Node mit vorinstallierten node_modules (#129, infra/zentrale/seite-image.tf).
     _BUILD_IMAGE = "${var.region}-docker.pkg.dev/${var.infra_projekt}/werkverzeichnis/seite:main"
-  }
+    },
+    # Nur gesetzt, sonst unverändert wie vorher (cloudbuild.yaml nimmt dann den Git-Branch).
+    var.pages_branch == null ? {} : { _PAGES_BRANCH = var.pages_branch },
+  )
 }
 
 # Regeln und Funktionen: nur wenn sich daran etwas ändert (cloudbuild-backend.yaml).

@@ -53,9 +53,13 @@ steps:
     entrypoint: bash
     args:
       - -c
+      # Pages-Branch: wie der Git-Branch, außer der Trigger setzt _PAGES_BRANCH (#409,
+      # z. B. „test“, solange eine Website in ein anderes Projekt umzieht).
+      # $$: für die Shell, nicht Cloud Build.
       - >-
+        ziel='${_PAGES_BRANCH}'; [ -n "$$ziel" ] || ziel=$BRANCH_NAME;
         npx wrangler pages deploy dist
-        --project-name=${_PAGES_PROJECT} --branch=$BRANCH_NAME
+        --project-name=${_PAGES_PROJECT} --branch="$$ziel"
         --commit-hash=$COMMIT_SHA --commit-message="Cloud Build $BUILD_ID"
     env:
       - CLOUDFLARE_ACCOUNT_ID=${_CLOUDFLARE_ACCOUNT_ID}
@@ -69,5 +73,6 @@ availableSecrets:
 # Setzt der Trigger (infra/gcp); ohne ihn baut es wie früher auf node:24.
 substitutions:
   _BUILD_IMAGE: node:24
+  _PAGES_BRANCH: ""
 
 timeout: 1200s
