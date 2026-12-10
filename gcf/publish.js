@@ -16,19 +16,19 @@ import { CloudBuildClient } from "@google-cloud/cloudbuild";
 import { onDocumentCreated } from "firebase-functions/v2/firestore";
 import { onMessagePublished } from "firebase-functions/v2/pubsub";
 import { logger } from "firebase-functions";
+import { seitenAus } from "./seiten.js";
 
 const PROJEKT = process.env.GCLOUD_PROJECT;
 const REGION = "europe-west3";
 const SERVICEKONTO = `publish-function@${PROJEKT}.iam.gserviceaccount.com`;
 
 /**
- * Welcher Trigger und welcher Branch die Seite welcher Künstler:in bauen: Jedes
- * Projekt hat eine Seite (infra/gcp); cloudbuild-backend.yaml schreibt ihre
- * Künstler:in und ihren Branch nach gcf/.env (#109).
+ * Welcher Trigger die Seite welcher Künstler:in baut (seiten.js, #409; ein
+ * Projekt kann mehrere Websites haben). Alle bauen den Branch des Projekts,
+ * den cloudbuild-backend.yaml nach gcf/.env schreibt (#109).
  */
-const SEITEN = process.env.KUENSTLER ? {
-  [process.env.KUENSTLER]: { trigger: `werkverzeichnis-${process.env.BRANCH}`, branch: process.env.BRANCH },
-} : {};
+const SEITEN = Object.fromEntries(Object.entries(seitenAus(process.env))
+  .map(([k, trigger]) => [k, { trigger, branch: process.env.BRANCH }]));
 
 const ENDE = { SUCCESS: "fertig", FAILURE: "fehler", INTERNAL_ERROR: "fehler", TIMEOUT: "fehler",
   CANCELLED: "fehler", EXPIRED: "fehler" };
