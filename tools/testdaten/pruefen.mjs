@@ -100,11 +100,22 @@ pruefe(links("dist/altstadt/st2/index.html").slice(0, 5).join(" ") === "/ /staed
 // --- Listenfelder (#410): als Text auf der Werkseite, ohne Bearbeiten auf der Seite ---
 {
   const ob1 = fs.readFileSync("dist/objekte/ob1/index.html", "utf8");
-  pruefe(ob1.includes("Kiste, Holz"), "dist/objekte/ob1: Schlagworte „Kiste, Holz“ fehlen");
+  // Sichtbarer Text, ohne Tags (Einträge mit Link stehen in <a>).
+  pruefe(ob1.replace(/<[^>]+>/g, "").includes("Kiste, Holz"), "dist/objekte/ob1: Schlagworte „Kiste, Holz“ fehlen");
   pruefe(!ob1.includes('data-feld="Schlagworte"'), "dist/objekte/ob1: Schlagworte lassen sich auf der Seite bearbeiten");
   // Ein Text von vor der Umstellung gilt als ein Eintrag.
   const st2 = JSON.parse(fs.readFileSync("public/werkgruppen.json", "utf8")).flatMap(g => g.Records).find(w => w.Slug === "st2");
   pruefe(JSON.stringify(st2?.Schlagworte) === '["Köln"]', `st2: Schlagworte ${JSON.stringify(st2?.Schlagworte)}, erwartet ["Köln"]`);
+}
+
+// --- Verlinkte Werte (#410): nur Werte mehrerer Werke, gleich bis auf Schreibweise ---
+{
+  const ob1 = fs.readFileSync("dist/objekte/ob1/index.html", "utf8");
+  pruefe(ob1.includes('href="/suche/?wert=Holz"'), "dist/objekte/ob1: „Holz“ (zwei Werke) ist kein Link");
+  pruefe(!ob1.includes("wert=Kiste"), "dist/objekte/ob1: „Kiste“ (ein Werk) ist ein Link");
+  const such = JSON.parse(fs.readFileSync("public/searchData.json", "utf8"));
+  pruefe(JSON.stringify(such.find(w => w.Slug === "ob2-a-b")?.Werte) === '["holz"]', "searchData: ob2-a-b ohne Werte [\"holz\"]");
+  pruefe(fs.existsSync("dist/suche/index.html"), "dist/suche fehlt");
 }
 
 // --- Eigenschaften in der Reihenfolge der Feldliste --------------------------

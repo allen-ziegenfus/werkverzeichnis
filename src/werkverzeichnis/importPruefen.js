@@ -4,6 +4,7 @@
  * vorhandenen. Leere Zellen überschreiben nichts.
  */
 import { slugify } from "./slugify";
+import { vergleichbar } from "./werte.js";
 
 // Erlaubte neue Inv. Nr. wie in den Regeln (auch im Werk-Editor): Kennung = Inv. Nr. klein, passend
 // zu slugify (catalog.ts); Bindestriche nur einzeln und innen, slugify fasst sie sonst zusammen oder kürzt sie.
@@ -32,7 +33,6 @@ export const feldWert = (daten, f) => Object.hasOwn(daten, f) ? daten[f] ?? null
  */
 export function pruefen(werke, vorhanden, { titel = id => id, listen = new Set() } = {}) {
   // Wie im Editor: Gleich bis auf Groß-/Kleinschreibung und Leerzeichen heißt die vorhandene Schreibweise.
-  const vergleichbar = v => String(v).normalize("NFC").trim().replace(/\s+/g, " ").toLocaleLowerCase("de");
   const bekannt = new Map();
   for (const f of listen) {
     const m = new Map();

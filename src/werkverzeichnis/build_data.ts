@@ -19,6 +19,7 @@ import { marked } from "marked";
 import { firestoreKatalog, werteVon, type Katalog, type Medium, type Werk } from "./catalog.js";
 import { felderVon } from "./felder.js";
 import { alsBaum } from "./baum.js";
+import { alsListe, BELEGTE_KENNUNGEN, ergebnisAdresse, vergleichbar } from "./werte.js";
 
 // AUSGABE: anderes Verzeichnis, für die Prüfung ohne Feldliste (tools/testdaten/pruefen.mjs, #322).
 const PUBLIC = process.env.AUSGABE ?? "./public";
@@ -153,6 +154,9 @@ async function bauen() {
   const suchMetadaten = {
     MinYear: Number.MAX_VALUE, MaxYear: Number.MIN_VALUE,
     Werkgruppen: [] as any[], InvNrs: [] as string[],
+    // Verlinkte Werte (#410): vergleichbare Form → Text, wie er am häufigsten geschrieben ist.
+    // Ohne Prototyp: Ein Wert wie „__proto__“ ist sonst kein eigener Schlüssel.
+    Links: Object.create(null) as Record<string, string>,
   };
 
   for (const gruppe of gruppen) {
@@ -193,10 +197,10 @@ async function bauen() {
         Eigenschaften: oeffentlich
           // Feld: der Schlüssel, für das Bearbeiten auf der Seite (#337); „Art“ ist abgeleitet, ohne.
           .map(f => f.schluessel === "Werkgruppe"
-            ? { Name: f.name, Wert: art(alsText(werte.Werkgruppe), pfad) }
+            ? { Name: f.name, Wert: art(alsText(werte.Werkgruppe), pfad), _f: f.schluessel }
             // Listenfelder (#410) als Text, ohne Bearbeiten auf der Seite.
-            : Array.isArray(werte[f.schluessel]) ? { Name: f.name, Wert: (werte[f.schluessel] as string[]).join(", ") }
-            : { Name: f.name, Wert: werte[f.schluessel], Feld: f.schluessel })
+            : Array.isArray(werte[f.schluessel]) ? { Name: f.name, Wert: (werte[f.schluessel] as string[]).join(", "), _f: f.schluessel }
+            : { Name: f.name, Wert: werte[f.schluessel], Feld: f.schluessel, _f: f.schluessel })
           .filter(e => e.Wert !== undefined),
         Bilder: bilder,
         Thumbnail: vorschaubild(bilder[0]),
@@ -209,6 +213,46 @@ async function bauen() {
 
     eintraegeJe.set(gruppe.slug, eintraege);
   }
+
+  // --- Verlinkte Werte (#410) ---------------------------------------------------
+  // Felder mit „als Link“: Ein Wert, den mindestens zwei sichtbare Werke haben
+  // (gleich bis auf Schreibweise, werte.js), wird auf der Werkseite ein Link auf
+  // die Ergebnisseite. Solche Felder lassen sich auf der Seite nicht bearbeiten.
+  const linkFelder = new Set(oeffentlich.filter(f => f.link).map(f => f.schluessel));
+  const alleEintraege = [...eintraegeJe.values()].flat();
+  const vorkommen = new Map<string, { werke: Set<string>, texte: Map<string, number> }>();
+  // Je Werk die vergleichbaren Werte, getrennt von seinen Feldern (ein Feld könnte „Werte“ heißen).
+  const werteJe = new Map<string, string[]>();
+  for (const e of alleEintraege) {
+    const eigene: string[] = [];
+    werteJe.set(e.Slug, eigene);
+    for (const f of linkFelder) for (const text of alsListe(e[f === "Werkgruppe" ? "Art" : f])) {
+      const k = vergleichbar(text);
+      const v = vorkommen.get(k) ?? { werke: new Set(), texte: new Map() };
+      v.werke.add(e.Slug); v.texte.set(text, (v.texte.get(text) ?? 0) + 1);
+      vorkommen.set(k, v);
+      if (!eigene.includes(k)) eigene.push(k);
+    }
+  }
+  // Nur Werte mehrerer Werke: Die anderen werden nie ein Link, und die Suchdaten bleiben klein.
+  for (const [k, v] of vorkommen) if (v.werke.size < 2) vorkommen.delete(k);
+  for (const eigene of werteJe.values()) eigene.splice(0, eigene.length, ...eigene.filter(k => vorkommen.has(k)));
+  for (const [k, v] of vorkommen) {
+    suchMetadaten.Links[k] = [...v.texte].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "de"))[0][0];
+  }
+  for (const e of alleEintraege) {
+    for (const eig of e.Eigenschaften) {
+      if (linkFelder.has(eig._f)) {
+        delete eig.Feld;
+        eig.Links = alsListe(eig._f === "Werkgruppe" ? e.Art : e[eig._f]).map(text => {
+          return vorkommen.has(vergleichbar(text)) ? { Text: text, Href: ergebnisAdresse(suchMetadaten.Links[vergleichbar(text)]) } : { Text: text };
+        });
+      }
+      delete eig._f;
+    }
+  }
+  const belegt = BELEGTE_KENNUNGEN.filter(s => gruppen.some(g => g.slug === s));
+  for (const s of belegt) probleme.push(`Werkgruppe ${s}: diese Kennung hat schon eine Seite der Website`);
 
   for (const gruppe of gruppen) {
     const eintraege = eintraegeJe.get(gruppe.slug)!;
@@ -299,6 +343,8 @@ async function bauen() {
     InvNr: e.InvNr, Beschreibung: alsText(e.Beschreibung), Jahr: alsText(e.Jahr),
     Jahre: jahreAusloesen(e.Jahr), Slug: e.Slug, Titel: e.Titel,
     Werkgruppe: e.Werkgruppe, WerkgruppeSlug: e.WerkgruppeSlug, Thumbnail: e.Thumbnail,
+    // Verlinkte Werte, vergleichbar (#410), für die Ergebnisseite.
+    ...(werteJe.get(e.Slug)!.length && { Werte: werteJe.get(e.Slug) }),
   })));
 
   fs.writeFileSync(`${PUBLIC}/site.json`, JSON.stringify(katalog.kuenstler));

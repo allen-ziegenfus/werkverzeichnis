@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import { alsListe, vergleichbar } from "../werkverzeichnis/werte.js";
 
 /**
  * Mehrere Werte eines Listenfelds (#410), etwa Schlagworte: frei eintippen,
@@ -10,11 +11,7 @@ import { useId, useState } from "react";
  * alsListe); `aendern(liste | null)`: null, wenn sie leer ist. Ein Wert mit
  * Komma oder Semikolon lässt sich nicht eintippen: beide trennen Einträge.
  */
-export const vergleichbar = v => String(v).normalize("NFC").trim().replace(/\s+/g, " ").toLocaleLowerCase("de");
-
-/** Ein gespeicherter Wert als Liste: Text von vor der Umstellung als ein Eintrag. */
-export const alsListe = v => (Array.isArray(v) ? v : [v])
-  .filter(x => typeof x === "number" || typeof x === "string" && x.trim()).map(x => String(x).trim());
+export { alsListe, vergleichbar };
 
 export default function ListenEingabe({ name, werte, aendern, vorschlaege = [], gesperrt, nurLesen, beiFokus }) {
   const liste = alsListe(werte);
