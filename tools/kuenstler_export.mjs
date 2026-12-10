@@ -1,0 +1,70 @@
+/**
+ * Exportiert alles einer Künstler:in in einen Ordner (#430): das Künstler-Dokument,
+ * alle Untersammlungen und die Originale aus dem Bucket. Nur eine Ebene: Das
+ * Datenmodell (firestore.rules) kennt keine Sammlungen unter artists/<k>/<s>/<id>;
+ * je Dokument danach zu fragen, kostete bei Kutscher eine Stunde.
+ * Nur lesend. Mit den eigenen Zugangsdaten (gcloud auth application-default login):
+ *
+ *   node tools/kuenstler_export.mjs --projekt=vollrad-werkverzeichnis --kuenstler=kutscher \
+ *     --bucket=vollrad-werkverzeichnis.firebasestorage.app --ziel=/Pfad/zum/ordner [--ohne-originale]
+ *
+ * --ziel kann auch ein Bucket sein (gs://sicherungen/kutscher/2026-12-10, #431):
+ * Die Originale gehen dann von Bucket zu Bucket, ohne den eigenen Rechner.
+ *
+ * Im Ordner: kuenstler.json, dokumente.jsonl (je Zeile { pfad, daten }, Pfad unter
+ * artists/<k>/), originale/ (wie im Bucket, ab artists/<k>/), info.json.
+ * Ein vorhandener Ordner wird ergänzt: Originale nur, was fehlt oder sich geändert hat.
+ * info.json kommt zuletzt: Ohne sie ist ein Export unvollständig.
+ */
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import { Firestore } from "@google-cloud/firestore";
+import os from "node:os";
+import { ablegen, alsJson, argumente, imBucket, NICHT, NICHT_DOKUMENTE, rsync } from "./kuenstler_daten.mjs";
+
+const a = argumente(["projekt", "kuenstler", "bucket", "ziel"], "Siehe den Kommentar oben in tools/kuenstler_export.mjs.");
+const db = new Firestore({ projectId: a.projekt, databaseId: a.datenbank ?? "werkverzeichnis" });
+const wurzel = db.collection("artists").doc(a.kuenstler);
+// Die JSON-Dateien entstehen lokal; bei einem Bucket als Ziel in einem Arbeitsordner.
+const lokal = imBucket(a.ziel) ? fs.mkdtempSync(path.join(os.tmpdir(), "export-")) : a.ziel;
+fs.mkdirSync(lokal, { recursive: true });
+
+const k = await wurzel.get();
+if (!k.exists) throw new Error(`artists/${a.kuenstler} gibt es in ${a.projekt} nicht.`);
+fs.writeFileSync(path.join(lokal, "kuenstler.json"), JSON.stringify(alsJson(k.data(), "kuenstler"), null, 2));
+
+// Alle Dokumente der Untersammlungen.
+const aus = fs.createWriteStream(path.join(lokal, "dokumente.jsonl"));
+const zahl = {};
+async function sammlungen(ref, relativ) {
+  for (const s of await ref.listCollections()) {
+    const name = relativ ? `${relativ}/${s.id}` : s.id;
+    if (!relativ && NICHT.has(s.id)) { console.log(`  ${s.id}: nicht exportiert`); continue; }
+    for (const d of (await s.get()).docs) {
+      const pfad = `${name}/${d.id}`;
+      if (NICHT_DOKUMENTE.has(pfad)) continue;
+      aus.write(JSON.stringify({ pfad, daten: alsJson(d.data(), pfad) }) + "\n");
+      zahl[name] = (zahl[name] ?? 0) + 1;
+    }
+  }
+}
+await sammlungen(wurzel, "");
+await new Promise(r => aus.end(r));
+for (const [s, n] of Object.entries(zahl)) console.log(`  ${s}: ${n}`);
+
+// Originale: gcloud storage rsync kopiert nur, was fehlt oder anders ist.
+let originale = "nicht exportiert";
+if (!a["ohne-originale"]) {
+  const ziel = imBucket(a.ziel) ? `${a.ziel.replace(/\/$/, "")}/originale/artists/${a.kuenstler}`
+    : path.join(a.ziel, "originale", "artists", a.kuenstler);
+  if (!imBucket(a.ziel)) fs.mkdirSync(ziel, { recursive: true });
+  rsync(spawnSync, `gs://${a.bucket}/artists/${a.kuenstler}`, ziel);
+  originale = `gs://${a.bucket}/artists/${a.kuenstler}`;
+}
+fs.writeFileSync(path.join(lokal, "info.json"), JSON.stringify({
+  kuenstler: a.kuenstler, projekt: a.projekt, datenbank: a.datenbank ?? "werkverzeichnis", originale,
+  am: new Date().toISOString(), dokumente: zahl,
+}, null, 2));
+if (imBucket(a.ziel)) for (const d of ["kuenstler.json", "dokumente.jsonl", "info.json"]) ablegen(spawnSync, path.join(lokal, d), a.ziel);
+console.log(`Exportiert nach ${a.ziel}.`);
