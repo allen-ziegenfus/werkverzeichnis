@@ -19,11 +19,12 @@
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { Firestore } from "@google-cloud/firestore";
+import { Firestore, Timestamp } from "@google-cloud/firestore";
 import os from "node:os";
 import { ablegen, alsJson, argumente, imBucket, NICHT, NICHT_DOKUMENTE, rsync } from "./kuenstler_daten.mjs";
 
-const a = argumente(["projekt", "kuenstler", "bucket", "ziel"], "Siehe den Kommentar oben in tools/kuenstler_export.mjs.");
+const a = argumente(["projekt", "kuenstler", "bucket", "ziel"], "Siehe den Kommentar oben in tools/kuenstler_export.mjs.",
+  { werte: ["datenbank"], schalter: ["ohne-originale"] });
 const db = new Firestore({ projectId: a.projekt, databaseId: a.datenbank ?? "werkverzeichnis" });
 const wurzel = db.collection("artists").doc(a.kuenstler);
 // Die JSON-Dateien entstehen lokal; bei einem Bucket als Ziel in einem Arbeitsordner.
@@ -38,22 +39,25 @@ const k = await wurzel.get();
 if (!k.exists) throw new Error(`artists/${a.kuenstler} gibt es in ${a.projekt} nicht.`);
 fs.writeFileSync(path.join(lokal, "kuenstler.json"), JSON.stringify(alsJson(k.data(), "kuenstler"), null, 2));
 
-// Alle Dokumente der Untersammlungen.
+// Alle Dokumente der Untersammlungen, alle zum selben Zeitpunkt gelesen (wie build_data):
+// Ein Werk und sein Verlaufseintrag passen dann zusammen, auch wenn jemand gerade speichert.
 const aus = fs.createWriteStream(path.join(lokal, "dokumente.jsonl"));
 const zahl = {};
-async function sammlungen(ref, relativ) {
-  for (const s of await ref.listCollections()) {
-    const name = relativ ? `${relativ}/${s.id}` : s.id;
-    if (!relativ && NICHT.has(s.id)) { console.log(`  ${s.id}: nicht exportiert`); continue; }
-    for (const d of (await s.get()).docs) {
-      const pfad = `${name}/${d.id}`;
-      if (NICHT_DOKUMENTE.has(pfad)) continue;
-      aus.write(JSON.stringify({ pfad, daten: alsJson(d.data(), pfad) }) + "\n");
-      zahl[name] = (zahl[name] ?? 0) + 1;
-    }
+const namen = (await wurzel.listCollections()).map(s => s.id).filter(s => {
+  if (NICHT.has(s)) console.log(`  ${s}: nicht exportiert`);
+  return !NICHT.has(s);
+});
+const gelesen = Timestamp.fromMillis(Date.now() - 1000);
+const stände = await db.runTransaction(tx => Promise.all(namen.map(s => tx.get(wurzel.collection(s)))),
+  { readOnly: true, readTime: gelesen });
+namen.forEach((s, i) => {
+  for (const d of stände[i].docs) {
+    const pfad = `${s}/${d.id}`;
+    if (NICHT_DOKUMENTE.has(pfad)) continue;
+    aus.write(JSON.stringify({ pfad, daten: alsJson(d.data(), pfad) }) + "\n");
+    zahl[s] = (zahl[s] ?? 0) + 1;
   }
-}
-await sammlungen(wurzel, "");
+});
 await new Promise(r => aus.end(r));
 for (const [s, n] of Object.entries(zahl)) console.log(`  ${s}: ${n}`);
 
@@ -69,7 +73,8 @@ if (!a["ohne-originale"]) {
 }
 fs.writeFileSync(path.join(lokal, "info.json"), JSON.stringify({
   kuenstler: a.kuenstler, projekt: a.projekt, datenbank: a.datenbank ?? "werkverzeichnis", originale,
-  am: new Date().toISOString(), dokumente: zahl,
+  am: new Date().toISOString(), gelesen: gelesen.toDate().toISOString(), dokumente: zahl,
+  zeilen: Object.values(zahl).reduce((a, b) => a + b, 0),
 }, null, 2));
 if (imBucket(a.ziel)) for (const d of ["kuenstler.json", "dokumente.jsonl", "info.json"]) ablegen(spawnSync, path.join(lokal, d), a.ziel);
 console.log(`Exportiert nach ${a.ziel}.`);

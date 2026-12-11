@@ -24,16 +24,31 @@ import { Firestore } from "@google-cloud/firestore";
 import os from "node:os";
 import { ablegen, argumente, ausJson, imBucket, NICHT, NICHT_DOKUMENTE, rsync } from "./kuenstler_daten.mjs";
 
-const a = argumente(["projekt", "bucket", "quelle"], "Siehe den Kommentar oben in tools/kuenstler_import.mjs.");
+const a = argumente(["projekt", "bucket", "quelle"], "Siehe den Kommentar oben in tools/kuenstler_import.mjs.",
+  { werte: ["datenbank"], schalter: ["ueberschreiben", "abgleichen", "ohne-originale"] });
 // Aus einem Bucket erst die JSON-Dateien holen; info.json zuerst: Ohne sie ist der Export unvollständig.
 const lokal = imBucket(a.quelle) ? fs.mkdtempSync(path.join(os.tmpdir(), "import-")) : a.quelle;
 if (imBucket(a.quelle)) for (const d of ["info.json", "kuenstler.json", "dokumente.jsonl"]) ablegen(spawnSync, `${a.quelle.replace(/\/$/, "")}/${d}`, lokal);
 if (!fs.existsSync(path.join(lokal, "info.json"))) throw new Error(`${a.quelle}: ohne info.json, der Export ist unvollständig.`);
 const info = JSON.parse(fs.readFileSync(path.join(lokal, "info.json"), "utf8"));
+const zeilenDa = fs.readFileSync(path.join(lokal, "dokumente.jsonl"), "utf8").split("\n").filter(z => z.trim()).length;
+if (info.zeilen !== undefined && info.zeilen !== zeilenDa) {
+  throw new Error(`dokumente.jsonl hat ${zeilenDa} Zeilen, info.json sagt ${info.zeilen}: Export unvollständig.`);
+}
 // Dieselbe Kennung wie im Export: Die Pfade der Bilder in den Daten enthalten sie (artists/<k>/…).
 const kuenstler = info.kuenstler;
 if (a.projekt === info.projekt) throw new Error(`Der Export stammt aus ${info.projekt}; dorthin wird nicht importiert.`);
 const gcloud = (...args) => spawnSync("gcloud", args, { encoding: "utf8" });
+// Der Bucket muss zum Zielprojekt gehören: Mit dem der Quelle (aus dem Export-Aufruf kopiert)
+// löschte --abgleichen dort die neuesten Uploads.
+if (info.originale.startsWith(`gs://${a.bucket}/`)) throw new Error(`gs://${a.bucket} ist der Bucket der Quelle.`);
+{
+  const b = gcloud("storage", "buckets", "describe", `gs://${a.bucket}`, "--format=value(project_number)");
+  const p = gcloud("projects", "describe", a.projekt, "--format=value(projectNumber)");
+  if (b.status !== 0 || p.status !== 0 || b.stdout.trim() !== p.stdout.trim()) {
+    throw new Error(`gs://${a.bucket} gehört nicht zum Projekt ${a.projekt} (oder ist nicht lesbar).`);
+  }
+}
 
 if (!a["ohne-originale"] && info.originale !== "nicht exportiert") {
   for (const s of ["r2-access-key-id", "r2-secret-access-key"]) {

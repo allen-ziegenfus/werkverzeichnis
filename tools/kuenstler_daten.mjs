@@ -26,17 +26,32 @@ export function ausJson(v) {
   if (v && typeof v === "object") {
     if (typeof v.__zeit === "string") {
       const ms = Date.parse(v.__zeit);
-      return new Timestamp(Math.floor(ms / 1000), (ms % 1000) * 1e6 + (v.__ns ?? 0));
+      const s = Math.floor(ms / 1000);   // auch vor 1970: Nanosekunden nie negativ
+      return new Timestamp(s, (ms - s * 1000) * 1e6 + (v.__ns ?? 0));
     }
     return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, ausJson(x)]));
   }
   return v;
 }
 
-/** Argumente --name=wert als Objekt; `pflicht` fehlend ist ein Fehler mit `hilfe`. */
-export function argumente(pflicht, hilfe) {
-  const a = Object.fromEntries(process.argv.slice(2).map(x => x.match(/^--([^=]+)(?:=(.*))?$/)).filter(Boolean)
-    .map(([, k, v]) => [k, v ?? true]));
+/**
+ * Argumente --name=wert und Schalter --name als Objekt. Unbekannte, Werte ohne
+ * „=“ und Schalter mit Wert sind Fehler: Ein Tippfehler in --abgleichen soll
+ * nicht still einen Lauf ohne Löschen ergeben.
+ */
+export function argumente(pflicht, hilfe, { werte = [], schalter = [] } = {}) {
+  const a = {};
+  for (const x of process.argv.slice(2)) {
+    const m = x.match(/^--([a-z-]+)(?:=(.+))?$/);
+    const k = m?.[1];
+    if (!m || (!pflicht.includes(k) && !werte.includes(k) && !schalter.includes(k))) {
+      console.error(`Unbekannt: ${x}\n\n${hilfe}`); process.exit(2);
+    }
+    if (schalter.includes(k) ? m[2] !== undefined : m[2] === undefined) {
+      console.error(`${schalter.includes(k) ? "Ohne Wert" : "Mit =wert"}: --${k}\n\n${hilfe}`); process.exit(2);
+    }
+    a[k] = m[2] ?? true;
+  }
   const fehlt = pflicht.filter(k => !a[k]);
   if (fehlt.length) { console.error(`Fehlt: ${fehlt.map(k => "--" + k).join(", ")}\n\n${hilfe}`); process.exit(2); }
   return a;
@@ -52,8 +67,11 @@ export const imBucket = ort => String(ort).startsWith("gs://");
 export function rsync(spawnSync, quelle, ziel, extra = []) {
   for (let versuch = 1; versuch <= 3; versuch++) {
     // Große Dateien am Stück: In Teilen geladen kamen sie leer an (Prüfsumme AAAAAA==, #430).
-    const r = spawnSync("gcloud", ["storage", "rsync", "--recursive", ...extra, quelle, ziel],
-      { stdio: "inherit", env: { ...process.env, CLOUDSDK_STORAGE_SLICED_OBJECT_DOWNLOAD_THRESHOLD: "0" } });
+    // Hochladen nie zusammengesetzt: Solche Objekte haben keine MD5, die braucht die Bildfunktion.
+    // .DS_Store (Finder) nicht: Es sähe im Bucket aus wie ein Original.
+    const r = spawnSync("gcloud", ["storage", "rsync", "--recursive", "--exclude=(^|.*/)\\.DS_Store$", ...extra, quelle, ziel],
+      { stdio: "inherit", env: { ...process.env, CLOUDSDK_STORAGE_SLICED_OBJECT_DOWNLOAD_THRESHOLD: "0",
+        CLOUDSDK_STORAGE_PARALLEL_COMPOSITE_UPLOAD_ENABLED: "False" } });
     if (r.status === 0) return;
     console.log(`rsync gescheitert (Versuch ${versuch} von 3)${versuch < 3 ? ", noch einmal…" : ""}`);
   }
