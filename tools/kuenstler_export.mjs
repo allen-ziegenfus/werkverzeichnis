@@ -29,6 +29,10 @@ const wurzel = db.collection("artists").doc(a.kuenstler);
 // Die JSON-Dateien entstehen lokal; bei einem Bucket als Ziel in einem Arbeitsordner.
 const lokal = imBucket(a.ziel) ? fs.mkdtempSync(path.join(os.tmpdir(), "export-")) : a.ziel;
 fs.mkdirSync(lokal, { recursive: true });
+// Ein früherer Export am selben Ort gilt nicht mehr, bis dieser fertig ist: Bricht er ab,
+// soll kein Import ihn für vollständig halten (und mit --abgleichen löschen, was fehlt).
+if (imBucket(a.ziel)) spawnSync("gcloud", ["storage", "rm", `${a.ziel.replace(/\/$/, "")}/info.json`], { stdio: "ignore" });
+else fs.rmSync(path.join(lokal, "info.json"), { force: true });
 
 const k = await wurzel.get();
 if (!k.exists) throw new Error(`artists/${a.kuenstler} gibt es in ${a.projekt} nicht.`);
@@ -59,7 +63,8 @@ if (!a["ohne-originale"]) {
   const ziel = imBucket(a.ziel) ? `${a.ziel.replace(/\/$/, "")}/originale/artists/${a.kuenstler}`
     : path.join(a.ziel, "originale", "artists", a.kuenstler);
   if (!imBucket(a.ziel)) fs.mkdirSync(ziel, { recursive: true });
-  rsync(spawnSync, `gs://${a.bucket}/artists/${a.kuenstler}`, ziel);
+  // Spiegeln: Was im Bucket inzwischen gelöscht ist, verschwindet auch aus dem Export.
+  rsync(spawnSync, `gs://${a.bucket}/artists/${a.kuenstler}`, ziel, ["--delete-unmatched-destination-objects"]);
   originale = `gs://${a.bucket}/artists/${a.kuenstler}`;
 }
 fs.writeFileSync(path.join(lokal, "info.json"), JSON.stringify({
