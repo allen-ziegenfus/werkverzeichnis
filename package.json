@@ -13,22 +13,22 @@
   },
   "dependencies": {
     "@astrojs/react": "^7.1.9",
-    "@astrojs/sitemap": "^3.7.6",
+    "@astrojs/sitemap": "^3.7.7",
     "@google-cloud/firestore": "^9.4.1",
-    "@mdxeditor/editor": "^4.3.2",
+    "@mdxeditor/editor": "^4.6.2",
     "@radix-ui/themes": "^2.0.2",
-    "@tanstack/react-query": "^5.108.4",
+    "@tanstack/react-query": "^5.108.7",
     "@types/flexsearch": "^0.7.6",
     "@types/react": "^18.0.21",
     "@types/react-dom": "^18.0.6",
-    "astro": "^7.4.13",
+    "astro": "^7.4.14",
     "astro-navbar": "^2.3.0",
     "autoprefixer": "^10",
     "dotenv": "^18.0.10",
     "firebase": "^13.4.0",
     "flexsearch": "^0.7.31",
-    "google-auth-library": "^11.3.4",
-    "marked": "^18.4.0",
+    "google-auth-library": "^11.4.0",
+    "marked": "^18.4.1",
     "react": "^18.0.0",
     "react-dom": "^18.0.0",
     "react-select": "^5.8.0",
@@ -40,7 +40,7 @@
     "yet-another-react-lightbox": "^3.33.1"
   },
   "devDependencies": {
-    "@playwright/test": "1.65.1",
-    "wrangler": "^4.169.1"
+    "@playwright/test": "1.65.2",
+    "wrangler": "^4.171.1"
   }
 }
