@@ -43,10 +43,9 @@ const gcloud = (...args) => spawnSync("gcloud", args, { encoding: "utf8" });
 // löschte --abgleichen dort die neuesten Uploads.
 if (info.originale.startsWith(`gs://${a.bucket}/`)) throw new Error(`gs://${a.bucket} ist der Bucket der Quelle.`);
 {
-  const b = gcloud("storage", "buckets", "describe", `gs://${a.bucket}`, "--format=value(project_number)");
-  const p = gcloud("projects", "describe", a.projekt, "--format=value(projectNumber)");
-  if (b.status !== 0 || p.status !== 0 || b.stdout.trim() !== p.stdout.trim()) {
-    throw new Error(`gs://${a.bucket} gehört nicht zum Projekt ${a.projekt} (oder ist nicht lesbar).`);
+  const b = gcloud("storage", "buckets", "list", `--project=${a.projekt}`, "--format=value(name)");
+  if (b.status !== 0 || !b.stdout.split("\n").map(x => x.trim()).includes(a.bucket)) {
+    throw new Error(`gs://${a.bucket} gehört nicht zum Projekt ${a.projekt} (oder dessen Buckets sind nicht lesbar).`);
   }
 }
 
