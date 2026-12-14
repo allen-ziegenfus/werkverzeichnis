@@ -16,3 +16,26 @@ export function seitenAus(env) {
   }
   return env.KUENSTLER ? { [env.KUENSTLER]: `werkverzeichnis-${env.BRANCH}` } : {};
 }
+
+// Pages-Branches, die keine Website als Daten bekommen darf: sie gehören den Websites aus Terraform.
+const BELEGT = new Set(["main", "alt", "test", "haupt", "production", "preview"]);
+
+/**
+ * Eine Website ohne eigenen Trigger (#444): Sie steht als Daten in
+ * artists/{kuenstler}/intern/seite (`adresse`; keine Regel passt auf intern,
+ * nur Super-Admins über das Admin SDK schreiben es) und baut mit dem Trigger der
+ * Projekt-Website, deren Substitutionen beim Start ersetzt werden. Der
+ * Pages-Branch ist die Kennung der Künstler:in, so kann sie keine andere
+ * Website überschreiben. Die Werte gehen in die Shell des Builds
+ * (cloudbuild.yaml), darum streng geprüft. Gibt die Substitutionen zurück.
+ */
+export function substitutionenFuer(kuenstler, daten, env) {
+  if (!/^[a-z0-9][a-z0-9-]{0,29}$/.test(kuenstler) || BELEGT.has(kuenstler) || kuenstler === env.BRANCH) {
+    throw new Error(`„${kuenstler}“ geht nicht als Pages-Branch einer Website.`);
+  }
+  const adresse = daten?.adresse;
+  if (typeof adresse !== "string" || !/^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(adresse)) {
+    throw new Error(`artists/${kuenstler}/intern/seite: keine gültige adresse (https://…, ohne Pfad).`);
+  }
+  return { _ARTIST: kuenstler, _SITE: adresse, _PAGES_BRANCH: kuenstler };
+}

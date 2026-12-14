@@ -16,7 +16,7 @@ import { CloudBuildClient } from "@google-cloud/cloudbuild";
 import { onDocumentCreated } from "firebase-functions/v2/firestore";
 import { onMessagePublished } from "firebase-functions/v2/pubsub";
 import { logger } from "firebase-functions";
-import { seitenAus } from "./seiten.js";
+import { seitenAus, substitutionenFuer } from "./seiten.js";
 
 const PROJEKT = process.env.GCLOUD_PROJECT;
 const REGION = "europe-west3";
@@ -61,13 +61,32 @@ async function freigeben(kuenstlerRef, meldung) {
   });
 }
 
+/**
+ * Der Build einer Künstler:in: ihr eigener Trigger (Terraform, SEITEN), sonst
+ * eine Website als Daten (#444) mit dem Trigger der Projekt-Website (KUENSTLER)
+ * und eigenen Substitutionen. null, wenn es keine gibt.
+ */
+async function seiteVon(kuenstlerRef) {
+  const kuenstler = kuenstlerRef.id;
+  if (SEITEN[kuenstler]) return SEITEN[kuenstler];
+  const haupt = SEITEN[process.env.KUENSTLER];
+  const daten = (await kuenstlerRef.collection("intern").doc("seite").get()).data();
+  if (!haupt || !daten) return null;
+  return { ...haupt, substitutionen: substitutionenFuer(kuenstler, daten, process.env) };
+}
+
 /** Startet einen Build für `anfragen` (einer Künstler:in, die die Sperre hält). */
 async function starten(kuenstlerRef, anfragen) {
   const kuenstler = kuenstlerRef.id;
   const sperre = sperreVon(kuenstlerRef);
-  const seite = SEITEN[kuenstler];
+  let seite, meldung = `Kein Build für „${kuenstler}“ eingerichtet.`;
+  try {
+    seite = await seiteVon(kuenstlerRef);
+  } catch (e) {
+    logger.error(e);
+    meldung = String(e.message ?? e);
+  }
   if (!seite) {
-    const meldung = `Kein Build für „${kuenstler}“ eingerichtet.`;
     await Promise.all(anfragen.map(a => a.update({ status: "fehler", meldung })));
     await freigeben(kuenstlerRef, meldung);
     return;
@@ -76,7 +95,7 @@ async function starten(kuenstlerRef, anfragen) {
   try {
     const [vorgang] = await cloudBuild.runBuildTrigger({
       name: `projects/${PROJEKT}/locations/${REGION}/triggers/${seite.trigger}`,
-      source: { branchName: seite.branch },
+      source: { branchName: seite.branch, ...(seite.substitutionen && { substitutions: seite.substitutionen }) },
     });
     const build = vorgang.metadata.build;
     const stapel = db().batch();
