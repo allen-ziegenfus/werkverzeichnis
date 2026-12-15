@@ -85,7 +85,7 @@ export async function addDoc(c, d) {
     else {
       d = { ...d, status: "angelegt", adresse: `https://${d.kennung}.example.org` };
       daten[`artists/${d.kennung}`] = { titel: d.name }; daten[`websites/${d.kennung}`] = { adresse: d.adresse };
-      daten[`artists/${d.kennung}/veroeffentlichungen/erste`] = { status: window.__bauStatus ?? "fertig" };
+      daten[`artists/${d.kennung}/veroeffentlichungen/erste`] = { status: window.__bauStatus ?? "fertig", angefordert: ts() };
     }
   }
   // Ein zweiter Build nach einem gescheiterten ersten gelingt.

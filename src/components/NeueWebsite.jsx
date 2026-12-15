@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { addDoc, collection, doc, onSnapshot, serverTimestamp } from "firebase/firestore";
 import { auth, db } from "./firebaseClient.js";
 import { hauptknopf, knopf } from "./knoepfe.js";
+import { Dreht } from "./Veroeffentlichen.jsx";
 
 /**
  * „Neue Website…“ im Menü der Websites (#443), nur für Super-Admins: legt eine
@@ -20,10 +21,57 @@ const feld = "border p-1 w-full";
 // Nach dieser Zeit ohne Antwort der Funktion ein Hinweis (etwa während eines Deploys).
 const LANGSAM = 60_000;
 
+// Übliche Dauer eines Builds, nur für den geschätzten Balken.
+const BAUZEIT = 70_000;
+
+/**
+ * Balken während des Builds. Cloud Build meldet nur Anfang und Ende, also geschätzt
+ * nach der Zeit: wird immer langsamer und bleibt unter 95 %, bis der Build fertig ist.
+ */
+function Balken() {
+  const [anteil, setAnteil] = useState(0);
+  useEffect(() => {
+    const start = Date.now();
+    const uhr = setInterval(() => setAnteil(0.95 * (1 - Math.exp(-2 * (Date.now() - start) / BAUZEIT))), 500);
+    return () => clearInterval(uhr);
+  }, []);
+  return (
+    <span aria-hidden="true" className="mt-1 block h-1.5 overflow-hidden rounded bg-stone-200">
+      <span className="block h-full rounded bg-blue-700 transition-[width] duration-500" style={{ width: `${anteil * 100}%` }} />
+    </span>
+  );
+}
+
+// Schritte im Dialog; `stand` → der Schritt, der gerade läuft.
+const SCHRITTE = ["Anlegen", "Bauen", "Online"];
+const SCHRITT = { wartet: 0, langsam: 0, baut: 1, baufehler: 1, fertig: 3 };
+
+function Schritte({ stand, angelegt }) {
+  const jetzt = SCHRITT[stand] ?? (angelegt ? 1 : 0);   // unklar: so weit war es
+  return (
+    <ol className="space-y-1.5">
+      {SCHRITTE.map((s, i) => {
+        const laeuft = i === jetzt && !["baufehler", "unklar"].includes(stand);
+        return (
+          <li key={s} className="flex gap-2" aria-current={laeuft ? "step" : undefined}>
+            <span className="w-4 shrink-0 text-center">
+              {i < jetzt ? <span className="text-green-700">✓<span className="sr-only"> erledigt:</span></span>
+                : laeuft ? <Dreht />
+                : i === jetzt && stand === "baufehler" ? <span className="text-red-700">✗<span className="sr-only"> gescheitert:</span></span>
+                : <span aria-hidden="true" className="text-stone-400">○</span>}
+            </span>
+            <span className={"flex-1 " + (i > jetzt ? "text-stone-500" : "")}>{s}{stand === "baut" && i === 1 && <Balken />}</span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
 /** `domain`: was hinter der Kennung steht, für die Vorschau der Adresse. */
 export default function NeueWebsite({ domain, schliessen }) {
   const dialog = useRef();
-  const zu = useRef();   // „Schließen“: bekommt den Fokus, wenn das Formular gesperrt wird
+  const zu = useRef();   // „Schließen“: bekommt den Fokus, wenn das Formular den Schritten weicht
   const [name, setName] = useState("");
   const [eigene, setEigene] = useState();     // undefined: folgt dem Namen
   const [admin, setAdmin] = useState("");
@@ -91,9 +139,9 @@ export default function NeueWebsite({ domain, schliessen }) {
   }
 
   const meldung = {
-    wartet: "Wird angelegt…",
+    wartet: `„${wer}“ wird angelegt…`,
     langsam: "Noch keine Antwort. Vielleicht wird gerade eine neue Version eingespielt; später noch einmal im Menü der Websites nachsehen.",
-    baut: `„${wer}“ ist angelegt. Die Website wird jetzt gebaut, das dauert etwa zwei Minuten. Dieses Fenster kann zu.`,
+    baut: `„${wer}“ ist angelegt. Die Website wird jetzt gebaut, das dauert meist ein bis zwei Minuten. Dieses Fenster kann zu; das Menü der Websites zeigt, solange gebaut wird.`,
     fertig: `„${wer}“ ist online. In der Verwaltung dort noch einmal anmelden.`,
     baufehler: `„${wer}“ ist angelegt, aber der Build ist gescheitert.`,
     unklar: "Der Stand lässt sich gerade nicht lesen. Es läuft weiter; später im Menü der Websites nachsehen.",
@@ -105,8 +153,8 @@ export default function NeueWebsite({ domain, schliessen }) {
                        text-black shadow-lg backdrop:bg-black/50">
       <h2 id="neue-website" className="mb-3 text-lg">Neue Website</h2>
       <form onSubmit={anlegen} className="space-y-3">
-        {!adresse && (
-          <fieldset disabled={!!stand} className="space-y-3">
+        {!stand ? (
+          <div className="space-y-3">
             <label className="block">Name der Künstlerin oder des Künstlers
               <input className={feld} value={name} required maxLength={150} autoFocus autoComplete="off"
                      onChange={e => setName(e.target.value)} />
@@ -123,8 +171,8 @@ export default function NeueWebsite({ domain, schliessen }) {
               <input className={feld} type="email" value={admin} maxLength={200} autoComplete="off" placeholder="name@gmail.com"
                      onChange={e => setAdmin(e.target.value)} />
             </label>
-          </fieldset>
-        )}
+          </div>
+        ) : <Schritte stand={stand} angelegt={!!adresse} />}
         {/* Immer im DOM, damit Screenreader jede Änderung ansagen. */}
         <p role="status" className="empty:hidden">{meldung}</p>
         <p role="alert" className="text-red-700 empty:hidden">{fehler}</p>
