@@ -1,12 +1,14 @@
 # Das gemeinsame Projekt für mehrere Websites (#409). Die erste ist Kutscher,
-# umgezogen aus vollrad-werkverzeichnis; sie baut die Live-Seite
-# (main.werkverzeichnis-c25.pages.dev).
+# umgezogen aus vollrad-werkverzeichnis. Jede Website hat im Pages-Projekt ihren
+# eigenen Branch und damit die Adresse <kennung>.werkverzeichnis-c25.pages.dev (#443);
+# auf den Produktions-Branch main (werkverzeichnis-c25.pages.dev) baut keine.
 projekt_id          = "kuenstlerseiten"
 kuenstler           = "kutscher"
 github_verbindung   = "werkverzeichnis"
 github_repo         = "allen-ziegenfus/werkverzeichnis"
 branch              = "main"
-seiten_url          = "https://main.werkverzeichnis-c25.pages.dev"
+pages_branch        = "kutscher"
+seiten_url          = "https://kutscher.werkverzeichnis-c25.pages.dev"
 pages_projekt       = "werkverzeichnis"
 cloudflare_konto_id = "cf3fa9a06c8f2e93e24fa3eeaa80b783"
 web_schluessel      = "web"

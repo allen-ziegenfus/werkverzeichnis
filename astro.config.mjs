@@ -10,7 +10,7 @@ if (process.env.STRICT && FIREBASE.some(n => !process.env[n]))
 import sitemap from "@astrojs/sitemap";
 
 // Dev-Server: /bilder/ liefert erst die veröffentlichte Seite (functions/bilder aus R2).
-// Mit BILDER_VON (z. B. https://main.werkverzeichnis-c25.pages.dev) holt er sie dort,
+// Mit BILDER_VON (z. B. https://kutscher.werkverzeichnis-c25.pages.dev) holt er sie dort,
 // sonst fehlen lokal alle Vorschaubilder (#376). Nur `astro dev`, nicht im Build.
 const BILDER_VON = process.env.BILDER_VON;
 
