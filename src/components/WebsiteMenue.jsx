@@ -1,14 +1,15 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { collection, doc, getDoc, getDocs } from "firebase/firestore";
+import { collection, doc, getDoc, getDocs, limit, onSnapshot, orderBy, query } from "firebase/firestore";
 import { db, KUENSTLER } from "./firebaseClient.js";
 import NeueWebsite from "./NeueWebsite.jsx";
+import { Dreht, LAEUFT } from "./Veroeffentlichen.jsx";
 
 /**
  * Der Name der Website im Kopf der Verwaltung, für Super-Admins als Menü aller
  * Websites des Projekts (#443): aus dem Register websites/{a} (nur sie dürfen es
  * lesen), Namen aus artists/{a}.titel. Ein Eintrag öffnet die Verwaltung der
  * anderen Adresse (dort eigene Anmeldung); Wechsel an Ort und Stelle kommt später.
- * Darunter „Neue Website…“. Ohne Super-Admin oder ohne Register (Projekte mit
+ * Daneben steht, ob eine Website gerade gebaut wird oder ihr letzter Build gescheitert ist. Darunter „Neue Website…“. Ohne Super-Admin oder ohne Register (Projekte mit
  * einer Website): nur der Name.
  *
  * Aufklappen als Disclosure (Knopf mit aria-expanded und einer Liste von Links),
@@ -18,8 +19,20 @@ import NeueWebsite from "./NeueWebsite.jsx";
 // Wie in gcf/seiten.js: nur https://host, ohne Pfad.
 const ADRESSE = /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)+$/;
 
+// Ältere Anfragen haben ihre Statusmeldung verloren (wie VERALTET in gcf/publish.js).
+const VERALTET = 30 * 60 * 1000;
+const wann = d => d.get("angefordert")?.toMillis() ?? Infinity;   // noch ohne Serverzeit: gerade eben
+
+/** Die letzte Veröffentlichung: "baut", "fehler" oder undefined. */
+function bauStand(docs) {
+  const letzte = docs.reduce((a, b) => a && wann(a) >= wann(b) ? a : b, undefined);
+  if (LAEUFT.includes(letzte?.get("status"))) return wann(letzte) > Date.now() - VERALTET ? "baut" : undefined;
+  return letzte?.get("status") === "fehler" ? "fehler" : undefined;
+}
+
 export default function WebsiteMenue({ kuenstlerName, superAdmin }) {
   const [websites, setWebsites] = useState();
+  const [bau, setBau] = useState({});         // Kennung → bauStand
   const [offen, setOffen] = useState(false);
   const [neu, setNeu] = useState(false);      // Dialog „Neue Website“
   const [runde, setRunde] = useState(0);      // zählt hoch, um die Liste neu zu laden
@@ -41,9 +54,22 @@ export default function WebsiteMenue({ kuenstlerName, superAdmin }) {
         })));
       liste.sort((a, b) => a.name.localeCompare(b.name, "de"));
       if (aktiv) setWebsites(liste);
-    })().catch(() => aktiv && setWebsites([]));   // ohne Register: nur der Name
+    })().catch(() => aktiv && setWebsites(w => w ?? []));   // ohne Register: nur der Name; beim Neuladen bleibt die alte Liste
     return () => { aktiv = false; };
   }, [superAdmin, runde]);
+
+  // Stand der Builds, nur solange das Menü offen ist. An den Kennungen, nicht an der
+  // Liste: Die lädt bei jedem Öffnen neu.
+  const kennungen = websites?.map(w => w.id).sort().join(" ");
+  useEffect(() => {
+    if (!offen) { setBau({}); return; }
+    if (!kennungen) return;
+    const weg = kennungen.split(" ").map(id => onSnapshot(
+      query(collection(db, "artists", id, "veroeffentlichungen"), orderBy("angefordert", "desc"), limit(1)),
+      s => setBau(b => ({ ...b, [id]: bauStand(s.docs) })),
+      () => setBau(b => ({ ...b, [id]: undefined }))));
+    return () => weg.forEach(w => w());
+  }, [offen, kennungen]);
 
   // Schließen bei Tipp oder Klick daneben (pointerdown: iOS schickt dort kein
   // mousedown) und mit Escape; dann zurück auf den Knopf.
@@ -68,11 +94,11 @@ export default function WebsiteMenue({ kuenstlerName, superAdmin }) {
     <span ref={rahmen} className="relative text-base"
           onBlur={e => rahmen.current?.contains(e.relatedTarget) || setOffen(false)}>
       <button ref={knopf} type="button" aria-expanded={offen} aria-controls={listeId}
-              onClick={() => setOffen(o => !o)} className="hover:underline">
+              onClick={() => { if (!offen) setRunde(r => r + 1); setOffen(!offen); }} className="hover:underline">
         {name} <span aria-hidden="true">▾</span>
       </button>
       <ul id={listeId} hidden={!offen}
-          className="absolute left-0 top-full mt-1 min-w-60 rounded border border-stone-950
+          className="absolute left-0 top-full mt-1 w-max min-w-60 max-w-[calc(100vw-2rem)] rounded border border-stone-950
                      bg-white text-black shadow-lg py-1 text-sm z-50">
         {websites.map(w => {
           const aktuell = w.id === KUENSTLER;
@@ -81,9 +107,11 @@ export default function WebsiteMenue({ kuenstlerName, superAdmin }) {
               <a aria-current={aktuell ? "page" : undefined}
                  href={aktuell ? "/verwaltung/" : `${w.adresse}/verwaltung/`}
                  className="flex items-baseline gap-2 px-3 py-1.5 hover:bg-stone-100 focus:bg-stone-100">
-                <span className="w-4" aria-hidden="true">{aktuell ? "✓" : ""}</span>
-                <span>{w.name}</span>
-                <span className="ml-auto text-xs text-stone-500">{w.id}</span>
+                <span className="w-4 shrink-0" aria-hidden="true">{aktuell ? "✓" : ""}</span>
+                <span className="min-w-0 break-words">{w.name}</span>
+                {bau[w.id] === "fehler" && <span className="whitespace-nowrap text-xs text-red-700">Build gescheitert</span>}
+                {bau[w.id] === "baut" && <span className="whitespace-nowrap text-xs text-stone-600"><Dreht />wird gebaut</span>}
+                <span className="ml-auto min-w-0 break-all text-xs text-stone-500">{w.id}</span>
               </a>
             </li>
           );

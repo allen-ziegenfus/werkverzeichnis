@@ -114,3 +114,57 @@ test("Neue Website: gescheiterter erster Build, noch einmal bauen; Escape schlie
   await page.keyboard.press("Escape");
   await expect(dialog(page)).toHaveCount(0);
 });
+
+test("Neue Website: Schritte während des Builds, danach „wird gebaut“ im Menü", async ({ verwaltung }, info) => {
+  const page = await verwaltung("/verwaltung/", { daten: register, schalter: { __superAdmin: true, __bauStatus: "läuft" } });
+  await dialogOeffnen(page);
+  await dialog(page).getByLabel(/^Name/).fill("Erika Muster");
+  await dialog(page).getByRole("button", { name: "Anlegen" }).click();
+  await expect(dialog(page).getByRole("listitem").filter({ hasText: "Bauen" })).toHaveAttribute("aria-current", "step");
+  await expect(dialog(page).getByRole("listitem").first()).toContainText("erledigt");
+  await expect(dialog(page).getByRole("button", { name: "Schließen" })).toBeFocused();
+  await page.waitForTimeout(3000);   // der Balken ist unterwegs
+  await page.screenshot({ path: info.outputPath("schritte.png"), clip: { x: 0, y: 0, width: 1200, height: 700 } });
+  await dialog(page).getByRole("button", { name: "Schließen" }).click();
+  await knopf(page).click();
+  await expect(eintrag(page, /Erika Muster/)).toContainText("wird gebaut");
+  await expect(eintrag(page, /Allen Ziegenfus/)).not.toContainText("wird gebaut");
+  await page.setViewportSize({ width: 390, height: 700 });
+  await expect(eintrag(page, /Erika Muster/)).toBeInViewport({ ratio: 1 });
+  await page.setViewportSize({ width: 1200, height: 900 });
+  await page.screenshot({ path: info.outputPath("menue-baut.png"), clip: { x: 0, y: 0, width: 1200, height: 420 } });
+});
+
+const erste = (page, status) => page.evaluate(s => {
+  window.__daten["artists/muster/veroeffentlichungen/erste"].status = s; window.__melden(); }, status);
+
+test("Neue Website: Dialog und Menü folgen dem Build", async ({ verwaltung }) => {
+  const page = await verwaltung("/verwaltung/", { daten: register, schalter: { __superAdmin: true, __bauStatus: "läuft" } });
+  await dialogOeffnen(page);
+  await dialog(page).getByLabel(/^Name/).fill("Erika Muster");
+  await dialog(page).getByRole("button", { name: "Anlegen" }).click();
+  await expect(dialog(page).getByRole("status")).toContainText("wird jetzt gebaut");
+  await erste(page, "fertig");
+  await expect(dialog(page).getByRole("link")).toHaveAttribute("href", "https://muster.example.org/verwaltung/");
+  await erste(page, "läuft");
+  await dialog(page).getByRole("button", { name: "Schließen" }).click();
+  await knopf(page).click();
+  await expect(eintrag(page, /Erika Muster/)).toContainText("wird gebaut");
+  await erste(page, "fehler");
+  await expect(eintrag(page, /Erika Muster/)).toContainText("Build gescheitert");
+  await erste(page, "fertig");
+  await expect(eintrag(page, /Erika Muster/)).not.toContainText(/gebaut|gescheitert/);
+});
+
+test("Personen & Rollen: Hinweis für Super-Admins", async ({ verwaltung }, info) => {
+  const hinweis = p => p.getByText("Du hast als Super-Admin Zugriff, auch ohne Eintrag hier.");
+  const page = await verwaltung("/verwaltung/personen/", { daten: register, schalter: { __superAdmin: true } });
+  await expect(hinweis(page)).toBeVisible();
+  await page.screenshot({ path: info.outputPath("personen.png"), clip: { x: 0, y: 0, width: 1200, height: 420 } });
+});
+
+test("Personen & Rollen ohne Super-Admin: kein Hinweis", async ({ verwaltung }) => {
+  const page = await verwaltung("/verwaltung/personen/", { daten: register });
+  await expect(page.getByPlaceholder("name@gmail.com")).toBeVisible();
+  await expect(page.getByText("Du hast als Super-Admin Zugriff")).toHaveCount(0);
+});

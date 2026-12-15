@@ -65,6 +65,7 @@ function Personen({ ich }) {
 
   return (
     <div className="space-y-3">
+      {ich === null && <p className="text-sm text-gray-600">Du hast als Super-Admin Zugriff, auch ohne Eintrag hier.</p>}
       <Rollen key={runde} rollen={rollen} ich={ich} nurLesen={speichert}
               onAenderung={r => { setRollen(r); setGeaendert(true); setHinweis(undefined); }} />
       <Speicherleiste speichern={speichern} speichert={speichert} kannSpeichern={geaendert}

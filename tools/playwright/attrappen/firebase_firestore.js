@@ -58,7 +58,13 @@ export async function getDocs(q) {
     .map(k => snapDok({ art: "dok", pfad: k, id: k.split("/").pop() }));
   return { docs, size: docs.length, empty: !docs.length, forEach: f => docs.forEach(f) };
 }
-export function onSnapshot(r, ok) { (r.art === "dok" ? getDoc(r) : getDocs(r)).then(ok); return () => {}; }
+// Meldet einmal und erneut, wenn ein Test nach einer Änderung an __daten window.__melden() ruft.
+const hoerer = new Set(); window.__melden = () => hoerer.forEach(f => f());
+export function onSnapshot(r, ok) {
+  const melden = () => (r.art === "dok" ? getDoc(r) : getDocs(r)).then(s => hoerer.has(melden) && ok(s));
+  hoerer.add(melden); melden();
+  return () => hoerer.delete(melden);
+}
 function setzen(r, d) { daten[r.pfad] = kopie(d); }
 function aendern(r, felder) {
   const d = daten[r.pfad] ?? {};
@@ -85,7 +91,7 @@ export async function addDoc(c, d) {
     else {
       d = { ...d, status: "angelegt", adresse: `https://${d.kennung}.example.org` };
       daten[`artists/${d.kennung}`] = { titel: d.name }; daten[`websites/${d.kennung}`] = { adresse: d.adresse };
-      daten[`artists/${d.kennung}/veroeffentlichungen/erste`] = { status: window.__bauStatus ?? "fertig" };
+      daten[`artists/${d.kennung}/veroeffentlichungen/erste`] = { status: window.__bauStatus ?? "fertig", angefordert: ts() };
     }
   }
   // Ein zweiter Build nach einem gescheiterten ersten gelingt.
