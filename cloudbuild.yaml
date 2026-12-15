@@ -23,6 +23,7 @@ steps:
     args:
       - -c
       - |
+        if [ -n '${_OFFLINE}' ]; then echo "Website gelöscht, nichts zu bauen"; exit 0; fi
         if cmp -s yarn.lock /opt/deps/yarn.lock; then
           ln -s /opt/deps/node_modules node_modules && echo "node_modules aus dem Image"
         else
@@ -33,7 +34,11 @@ steps:
   - id: build
     name: ${_BUILD_IMAGE}
     entrypoint: bash
-    args: [-c, 'command -v yarn >/dev/null || npm install -g yarn@1; yarn build']
+    args:
+      - -c
+      - |
+        if [ -n '${_OFFLINE}' ]; then exit 0; fi
+        command -v yarn >/dev/null || npm install -g yarn@1; yarn build
     env:
       - SITE=${_SITE}
       - FIRESTORE_PROJECT=$PROJECT_ID
@@ -56,7 +61,9 @@ steps:
       # Pages-Branch: wie der Git-Branch, außer der Trigger setzt _PAGES_BRANCH (#409,
       # z. B. „test“, solange eine Website in ein anderes Projekt umzieht).
       # $$: für die Shell, nicht Cloud Build.
+      # Gelöschte Website (_OFFLINE, #443): ihre Deployments löschen statt deployen.
       - >-
+        if [ -n '${_OFFLINE}' ]; then node tools/pages_offline.mjs '${_PAGES_PROJECT}' '${_PAGES_BRANCH}'; exit; fi;
         ziel='${_PAGES_BRANCH}'; [ -n "$$ziel" ] || ziel=$BRANCH_NAME;
         npx wrangler pages deploy dist
         --project-name=${_PAGES_PROJECT} --branch="$$ziel"
@@ -74,5 +81,7 @@ availableSecrets:
 substitutions:
   _BUILD_IMAGE: node:24
   _PAGES_BRANCH: ""
+  # Setzt gcf/publish.js für eine gelöschte Website (#443).
+  _OFFLINE: ""
 
 timeout: 1200s

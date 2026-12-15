@@ -13,6 +13,9 @@
  *
  * Nach einem Push baut der Trigger nur die Projekt-Website; ist sie fertig, legt
  * `buildStatus` für jede Website als Daten selbst eine Anfrage an (neueVersion, #443).
+ *
+ * Was ein Build tut, entscheidet das Register beim Start: Ist die Website dort
+ * gelöscht, nimmt er sie vom Netz (websites.js, tools/pages_offline.mjs).
  */
 import { getFirestore, FieldValue, Timestamp } from "firebase-admin/firestore";
 import { CloudBuildClient } from "@google-cloud/cloudbuild";
@@ -180,7 +183,10 @@ async function geaendertSeit(tx, kuenstlerRef, t) {
  */
 async function neueVersion(commit) {
   try {
-    const websites = (await db().collection("websites").get()).docs.filter(d => !Object.hasOwn(SEITEN, d.id));
+    const alle = (await db().collection("websites").get()).docs;
+    // Websites aus Terraform kennzeichnen: Die Verwaltung bietet dort kein Löschen an (WebsiteLoeschen.jsx).
+    await Promise.all(alle.filter(d => Object.hasOwn(SEITEN, d.id) && d.get("projekt") !== true).map(d => d.ref.update({ projekt: true })));
+    const websites = alle.filter(d => !Object.hasOwn(SEITEN, d.id) && !d.get("geloescht"));
     const ergebnisse = await Promise.allSettled(websites.map(async ({ id }) => {
       const kuenstlerRef = db().collection("artists").doc(id);
       if (!(await kuenstlerRef.get()).exists) {

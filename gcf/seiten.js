@@ -44,7 +44,8 @@ function pruefeKennung(kennung, env) {
  * kürzt Cloudflare den Alias, zwei Kennungen teilten ihn sich), so kann sie
  * keine andere Website überschreiben. Ein Push auf main baut nur die
  * Projekt-Website; ist sie fertig, folgen die Websites als Daten (neueVersion in publish.js). Die Werte gehen in die Shell des Builds
- * (cloudbuild.yaml), darum streng geprüft. Gibt die Substitutionen zurück.
+ * (cloudbuild.yaml), darum streng geprüft. Gibt die Substitutionen zurück; für eine
+ * gelöschte Website (`geloescht`) solche, mit denen der Build sie vom Netz nimmt.
  */
 export function substitutionenFuer(kuenstler, daten, env) {
   pruefeKennung(kuenstler, env);
@@ -52,7 +53,7 @@ export function substitutionenFuer(kuenstler, daten, env) {
   if (typeof adresse !== "string" || !/^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(adresse)) {
     throw new Error(`websites/${kuenstler}: keine gültige adresse (https://…, ohne Pfad).`);
   }
-  return { _ARTIST: kuenstler, _SITE: adresse, _PAGES_BRANCH: kuenstler };
+  return { _ARTIST: kuenstler, _SITE: adresse, _PAGES_BRANCH: kuenstler, ...(daten.geloescht && { _OFFLINE: "1" }) };
 }
 
 /**
@@ -89,4 +90,19 @@ export function neueWebsite({ kennung, name, admin }, projektAdresse, env) {
     titel, websiteTitel: `Werkverzeichnis von ${titel}`, titelZeile1: "Werkverzeichnis von", titelZeile2: titel,
     copyright: titel, roles: email ? { [email]: "admin" } : {},
   } };
+}
+
+// So lange lässt sich eine gelöschte Website wiederherstellen.
+export const FRIST_TAGE = 30;
+
+/**
+ * Prüft eine Anfrage, eine Website als Daten zu löschen oder wiederherzustellen
+ * (#443); `daten` ist ihr Eintrag im Register. Wirft mit einer Meldung für die Verwaltung.
+ */
+export function pruefeAenderung({ kennung, art }, daten, env) {
+  if (!["loeschen", "wiederherstellen"].includes(art)) throw new Error("Unbekannte Änderung.");
+  if (Object.hasOwn(seitenAus(env), kennung)) throw new Error(`Die Website „${kennung}“ gehört zur Einrichtung des Projekts und lässt sich hier nicht löschen.`);
+  if (!daten) throw new Error(`Die Website „${kennung}“ gibt es nicht.`);
+  if (art === "loeschen" && daten.geloescht) throw new Error(`Die Website „${kennung}“ ist schon gelöscht.`);
+  if (art === "wiederherstellen" && !daten.geloescht) throw new Error(`Die Website „${kennung}“ ist nicht gelöscht.`);
 }

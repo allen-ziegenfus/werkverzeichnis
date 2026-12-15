@@ -116,6 +116,18 @@ service cloud.firestore {
         && request.resource.data.status == "angefordert";
     }
 
+    // Website löschen oder wiederherstellen (#443): führt `websiteAendern` (gcf/websites.js) aus.
+    match /websiteAenderungen/{anfrage} {
+      allow read: if istSuperAdmin();
+      allow create: if istSuperAdmin()
+        && request.resource.data.keys().hasOnly(["kennung", "art", "von", "angefordert", "status"])
+        && request.resource.data.kennung is string && request.resource.data.kennung.size() <= 28
+        && request.resource.data.art in ["loeschen", "wiederherstellen"]
+        && request.resource.data.von == emailAdresse()
+        && request.resource.data.angefordert == request.time
+        && request.resource.data.status == "angefordert";
+    }
+
     match /artists/{kuenstler} {
       allow get: if darf(kuenstler, "lesen");
       // Kein list und kein create: Jede Website hat genau eine Künstler:in; angelegt

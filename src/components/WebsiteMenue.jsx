@@ -1,15 +1,18 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { collection, doc, getDoc, getDocs, limit, onSnapshot, orderBy, query } from "firebase/firestore";
 import { db, KUENSTLER } from "./firebaseClient.js";
+import { knopfKlein } from "./knoepfe.js";
 import NeueWebsite from "./NeueWebsite.jsx";
-import { Dreht, LAEUFT } from "./Veroeffentlichen.jsx";
+import { Dreht } from "./Veroeffentlichen.jsx";
+import { bauStand, tag, websiteAendern } from "./websiteAendern.js";
 
 /**
  * Der Name der Website im Kopf der Verwaltung, für Super-Admins als Menü aller
  * Websites des Projekts (#443): aus dem Register websites/{a} (nur sie dürfen es
  * lesen), Namen aus artists/{a}.titel. Ein Eintrag öffnet die Verwaltung der
  * anderen Adresse (dort eigene Anmeldung); Wechsel an Ort und Stelle kommt später.
- * Daneben steht, ob eine Website gerade gebaut wird oder ihr letzter Build gescheitert ist. Darunter „Neue Website…“. Ohne Super-Admin oder ohne Register (Projekte mit
+ * Daneben steht, ob eine Website gerade gebaut wird oder ihr letzter Build gescheitert ist. Darunter „Neue Website…“
+ * und gelöschte Websites, solange sie sich wiederherstellen lassen. Ohne Super-Admin oder ohne Register (Projekte mit
  * einer Website): nur der Name.
  *
  * Aufklappen als Disclosure (Knopf mit aria-expanded und einer Liste von Links),
@@ -19,22 +22,13 @@ import { Dreht, LAEUFT } from "./Veroeffentlichen.jsx";
 // Wie in gcf/seiten.js: nur https://host, ohne Pfad.
 const ADRESSE = /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)+$/;
 
-// Ältere Anfragen haben ihre Statusmeldung verloren (wie VERALTET in gcf/publish.js).
-const VERALTET = 30 * 60 * 1000;
-const wann = d => d.get("angefordert")?.toMillis() ?? Infinity;   // noch ohne Serverzeit: gerade eben
-
-/** Die letzte Veröffentlichung: "baut", "fehler" oder undefined. */
-function bauStand(docs) {
-  const letzte = docs.reduce((a, b) => a && wann(a) >= wann(b) ? a : b, undefined);
-  if (LAEUFT.includes(letzte?.get("status"))) return wann(letzte) > Date.now() - VERALTET ? "baut" : undefined;
-  return letzte?.get("status") === "fehler" ? "fehler" : undefined;
-}
-
 export default function WebsiteMenue({ kuenstlerName, superAdmin }) {
   const [websites, setWebsites] = useState();
   const [bau, setBau] = useState({});         // Kennung → bauStand
   const [offen, setOffen] = useState(false);
   const [neu, setNeu] = useState(false);      // Dialog „Neue Website“
+  const [holt, setHolt] = useState();         // Kennung, die gerade wiederhergestellt wird
+  const [fehler, setFehler] = useState();
   const [runde, setRunde] = useState(0);      // zählt hoch, um die Liste neu zu laden
   const rahmen = useRef();
   const knopf = useRef();
@@ -50,6 +44,8 @@ export default function WebsiteMenue({ kuenstlerName, superAdmin }) {
         .map(async d => ({
           id: d.id,
           adresse: d.get("adresse"),
+          geloescht: !!d.get("geloescht"),
+          loeschenAb: d.get("loeschenAb"),
           name: (await getDoc(doc(db, "artists", d.id)).catch(() => null))?.get("titel") || d.id,
         })));
       liste.sort((a, b) => a.name.localeCompare(b.name, "de"));
@@ -82,12 +78,26 @@ export default function WebsiteMenue({ kuenstlerName, superAdmin }) {
     return () => { document.removeEventListener("pointerdown", daneben); document.removeEventListener("keydown", taste); };
   }, [offen]);
 
+  async function wiederherstellen(id) {
+    setFehler(undefined); setHolt(id);
+    try {
+      await websiteAendern(id, "wiederherstellen");
+      setRunde(r => r + 1);
+    } catch (e) {
+      setFehler(e.message);
+    } finally {
+      setHolt(undefined);
+    }
+  }
+
   const name = <><b>Verwaltung</b> · {kuenstlerName}</>;
   if (!websites?.length) return <a href="/verwaltung/" className="text-base">{name}</a>;
 
   // Neue Adressen entstehen neben der dieser Website: https://<kennung>.<domain>.
   const hier = websites.find(w => w.id === KUENSTLER)?.adresse;
   const domain = hier?.startsWith(`https://${KUENSTLER}.`) ? hier.slice(`https://${KUENSTLER}.`.length) : undefined;
+
+  const geloeschte = websites.filter(w => w.geloescht && w.id !== KUENSTLER);
 
   return (
     // Fokus verlässt das Menü (Tab hinaus): schließen.
@@ -100,7 +110,7 @@ export default function WebsiteMenue({ kuenstlerName, superAdmin }) {
       <ul id={listeId} hidden={!offen}
           className="absolute left-0 top-full mt-1 w-max min-w-60 max-w-[calc(100vw-2rem)] rounded border border-stone-950
                      bg-white text-black shadow-lg py-1 text-sm z-50">
-        {websites.map(w => {
+        {websites.filter(w => !w.geloescht || w.id === KUENSTLER).map(w => {
           const aktuell = w.id === KUENSTLER;
           return (
             <li key={w.id}>
@@ -122,6 +132,23 @@ export default function WebsiteMenue({ kuenstlerName, superAdmin }) {
                     onClick={() => { setOffen(false); setNeu(true); }}>
               Neue Website…
             </button>
+          </li>
+        )}
+        {geloeschte.length > 0 && (
+          <li className="mt-1 border-t border-stone-300 pt-1">
+            <p className="py-1 pl-9 pr-3 text-xs text-stone-500">Gelöscht</p>
+            <ul>
+              {geloeschte.map(w => (
+                <li key={w.id} className="flex items-baseline gap-2 py-1 pl-9 pr-3">
+                  <span className="min-w-0 break-words text-stone-600">{w.name} <span className="text-xs">bis {tag(w.loeschenAb)}</span></span>
+                  <button type="button" className={knopfKlein + " ml-auto whitespace-nowrap text-xs"} disabled={!!holt}
+                          aria-label={`${w.name} wiederherstellen`} onClick={() => wiederherstellen(w.id)}>
+                    {holt === w.id ? "Moment…" : "Wiederherstellen"}
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <p role="alert" className="py-1 pl-9 pr-3 text-red-700 empty:hidden">{fehler}</p>
           </li>
         )}
       </ul>
