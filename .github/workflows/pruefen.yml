@@ -55,6 +55,8 @@ jobs:
           node-version: 24
           cache: yarn
       - run: yarn install --frozen-lockfile --non-interactive
+      # Welche Websites das Veröffentlichen baut (#443).
+      - run: node --test gcf/seiten.test.js
       - run: yarn data
         env:
           TESTDATEN: tools/testdaten/katalog.json
@@ -66,8 +68,6 @@ jobs:
       # Was auf der Website steht und was nicht (#322): interne, archivierte und
       # ausgeblendete Werte (#258, #181), Eigenschaften in der Reihenfolge der Feldliste.
       - run: node tools/testdaten/pruefen.mjs
-      # Welche Websites das Veröffentlichen baut (#443).
-      - run: node --test gcf/seiten.test.js
         env:
           SITE: https://example.org
 
