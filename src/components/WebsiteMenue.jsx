@@ -1,13 +1,15 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { collection, doc, getDoc, getDocs } from "firebase/firestore";
 import { db, KUENSTLER } from "./firebaseClient.js";
+import NeueWebsite from "./NeueWebsite.jsx";
 
 /**
  * Der Name der Website im Kopf der Verwaltung, für Super-Admins als Menü aller
  * Websites des Projekts (#443): aus dem Register websites/{a} (nur sie dürfen es
  * lesen), Namen aus artists/{a}.titel. Ein Eintrag öffnet die Verwaltung der
  * anderen Adresse (dort eigene Anmeldung); Wechsel an Ort und Stelle kommt später.
- * Ohne Super-Admin oder mit nur einer Website: nur der Name.
+ * Darunter „Neue Website…“. Ohne Super-Admin oder ohne Register (Projekte mit
+ * einer Website): nur der Name.
  *
  * Aufklappen als Disclosure (Knopf mit aria-expanded und einer Liste von Links),
  * kein ARIA-Menü: Das verspräche Pfeiltasten und Fokusführung.
@@ -19,6 +21,8 @@ const ADRESSE = /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)+$/;
 export default function WebsiteMenue({ kuenstlerName, superAdmin }) {
   const [websites, setWebsites] = useState();
   const [offen, setOffen] = useState(false);
+  const [neu, setNeu] = useState(false);      // Dialog „Neue Website“
+  const [runde, setRunde] = useState(0);      // zählt hoch, um die Liste neu zu laden
   const rahmen = useRef();
   const knopf = useRef();
   const listeId = useId();
@@ -39,7 +43,7 @@ export default function WebsiteMenue({ kuenstlerName, superAdmin }) {
       if (aktiv) setWebsites(liste);
     })().catch(() => aktiv && setWebsites([]));   // ohne Register: nur der Name
     return () => { aktiv = false; };
-  }, [superAdmin]);
+  }, [superAdmin, runde]);
 
   // Schließen bei Tipp oder Klick daneben (pointerdown: iOS schickt dort kein
   // mousedown) und mit Escape; dann zurück auf den Knopf.
@@ -53,7 +57,11 @@ export default function WebsiteMenue({ kuenstlerName, superAdmin }) {
   }, [offen]);
 
   const name = <><b>Verwaltung</b> · {kuenstlerName}</>;
-  if (!websites || websites.length < 2) return <a href="/verwaltung/" className="text-base">{name}</a>;
+  if (!websites?.length) return <a href="/verwaltung/" className="text-base">{name}</a>;
+
+  // Neue Adressen entstehen neben der dieser Website: https://<kennung>.<domain>.
+  const hier = websites.find(w => w.id === KUENSTLER)?.adresse;
+  const domain = hier?.startsWith(`https://${KUENSTLER}.`) ? hier.slice(`https://${KUENSTLER}.`.length) : undefined;
 
   return (
     // Fokus verlässt das Menü (Tab hinaus): schließen.
@@ -80,7 +88,17 @@ export default function WebsiteMenue({ kuenstlerName, superAdmin }) {
             </li>
           );
         })}
+        {domain && (
+          <li className="mt-1 border-t border-stone-300 pt-1">
+            <button type="button" className="w-full py-1.5 pl-9 pr-3 text-left hover:bg-stone-100 focus:bg-stone-100"
+                    onClick={() => { setOffen(false); setNeu(true); }}>
+              Neue Website…
+            </button>
+          </li>
+        )}
       </ul>
+      {neu && <NeueWebsite domain={domain}
+                           schliessen={() => { setNeu(false); setRunde(r => r + 1); knopf.current?.focus(); }} />}
     </span>
   );
 }

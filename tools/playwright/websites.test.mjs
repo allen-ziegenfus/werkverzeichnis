@@ -2,13 +2,13 @@
  * Menü der Websites im Kopf der Verwaltung (#443): nur für Super-Admins, aus dem
  * Register websites/{a}.
  */
-import { test, expect } from "./vorlage.mjs";
+import { test, expect, daten } from "./vorlage.mjs";
 
 const knopf = page => page.getByRole("button", { name: /^Verwaltung · / });
 const eintrag = (page, name) => page.getByRole("banner").getByRole("link", { name });
 const register = d => {
   d["artists/allenz"] = { titel: "Allen Ziegenfus" };
-  d["websites/k"] = { adresse: "https://main.example.org" };
+  d["websites/k"] = { adresse: "https://k.example.org" };
   d["websites/allenz"] = { adresse: "https://allenz.example.org" };
 };
 
@@ -40,7 +40,7 @@ test("Menü schließt mit Escape (Fokus zurück), bei Klick daneben und wenn der
   await expect(knopf(page)).toHaveAttribute("aria-expanded", "false");
 
   await knopf(page).click();
-  for (let i = 0; i < 3; i++) await page.keyboard.press("Tab");   // zwei Einträge, dann hinaus
+  for (let i = 0; i < 4; i++) await page.keyboard.press("Tab");   // zwei Einträge, „Neue Website…“, dann hinaus
   await expect(knopf(page)).toHaveAttribute("aria-expanded", "false");
 });
 
@@ -55,5 +55,62 @@ test("Eintrag ohne gültige Adresse fällt weg", async ({ verwaltung }) => {
   const page = await verwaltung("/verwaltung/", { schalter: { __superAdmin: true },
     daten: d => { register(d); d["websites/kaputt"] = {}; d["websites/pfad"] = { adresse: "https://x.example.org/weg" }; } });
   await knopf(page).click();
-  await expect(page.getByRole("banner").getByRole("listitem")).toHaveCount(2);
+  await expect(page.getByRole("banner").getByRole("listitem")).toHaveCount(3);   // zwei Websites und „Neue Website…“
+});
+
+const dialog = page => page.getByRole("dialog", { name: "Neue Website" });
+async function dialogOeffnen(page) {
+  await knopf(page).click();
+  await page.getByRole("button", { name: "Neue Website…" }).click();
+  await expect(dialog(page)).toBeVisible();
+}
+
+test("Neue Website: Kennung aus dem Namen, anlegen, Link zur Verwaltung, danach im Menü", async ({ verwaltung }, info) => {
+  const page = await verwaltung("/verwaltung/", { daten: register, schalter: { __superAdmin: true } });
+  await dialogOeffnen(page);
+  await dialog(page).getByLabel(/^Name/).fill("Jörg Müller");
+  await expect(dialog(page).getByLabel("Kennung")).toHaveValue("mueller");
+  await expect(dialog(page)).toContainText("mueller.example.org");
+  await dialog(page).getByLabel(/^E-Mail/).fill("joerg@example.org");
+  await page.screenshot({ path: info.outputPath("neu.png"), clip: { x: 0, y: 0, width: 1200, height: 700 } });
+  await page.setViewportSize({ width: 390, height: 700 });
+  await page.screenshot({ path: info.outputPath("neu-handy.png") });
+  await page.setViewportSize({ width: 1200, height: 900 });
+  await dialog(page).getByRole("button", { name: "Anlegen" }).click();
+  await expect(dialog(page).getByRole("link")).toHaveAttribute("href", "https://mueller.example.org/verwaltung/");
+  await page.screenshot({ path: info.outputPath("neu-fertig.png"), clip: { x: 0, y: 0, width: 1200, height: 700 } });
+  const anfrage = Object.entries(await daten(page)).find(([k]) => k.startsWith("neueWebsites/"))[1];
+  expect(anfrage).toMatchObject({ kennung: "mueller", name: "Jörg Müller", admin: "joerg@example.org", von: "testperson@example.org" });
+  await dialog(page).getByRole("button", { name: "Schließen" }).click();
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(knopf(page)).toBeFocused();
+  await knopf(page).click();
+  await expect(eintrag(page, /Jörg Müller/)).toHaveAttribute("href", "https://mueller.example.org/verwaltung/");
+});
+
+test("Neue Website: Fehler stehen im Dialog, die Eingaben bleiben", async ({ verwaltung }) => {
+  const page = await verwaltung("/verwaltung/", { daten: register, schalter: { __superAdmin: true } });
+  await dialogOeffnen(page);
+  await dialog(page).getByLabel(/^Name/).fill("Noch Jemand");
+  await dialog(page).getByLabel("Kennung").fill("allenz");
+  await dialog(page).getByRole("button", { name: "Anlegen" }).click();
+  await expect(dialog(page).getByRole("alert")).toHaveText("Die Website „allenz“ gibt es schon.");
+  await expect(dialog(page).getByLabel(/^Name/)).toHaveValue("Noch Jemand");
+  await dialog(page).getByLabel("Kennung").fill("jemand");
+  await dialog(page).getByRole("button", { name: "Anlegen" }).click();
+  await expect(dialog(page).getByRole("link")).toHaveAttribute("href", "https://jemand.example.org/verwaltung/");
+});
+
+test("Neue Website: gescheiterter erster Build, noch einmal bauen; Escape schließt", async ({ verwaltung }) => {
+  const page = await verwaltung("/verwaltung/", { daten: register, schalter: { __superAdmin: true, __bauStatus: "fehler" } });
+  await dialogOeffnen(page);
+  await dialog(page).getByLabel(/^Name/).fill("Erika B");
+  await dialog(page).getByLabel("Kennung").fill("erika-b");
+  await dialog(page).getByRole("button", { name: "Anlegen" }).click();
+  await expect(dialog(page).getByRole("status")).toContainText("der Build ist gescheitert");
+  await dialog(page).getByRole("button", { name: "Noch einmal bauen" }).click();
+  await expect(dialog(page).getByRole("link")).toHaveAttribute("href", "https://erika-b.example.org/verwaltung/");
+  expect(Object.keys(await daten(page)).filter(k => k.startsWith("artists/erika-b/veroeffentlichungen/"))).toHaveLength(2);
+  await page.keyboard.press("Escape");
+  await expect(dialog(page)).toHaveCount(0);
 });

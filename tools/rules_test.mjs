@@ -183,6 +183,23 @@ const faelle = [
     { daten: { ...kutscher, roles: { ...kutscher.roles, [FREMDE]: "owner" }, updatedAt: JETZT }, vorhanden: kutscher }),
 
   fall("auch Super-Admins listen keine Künstler:innen", "DENY", als(SUPER), "list", "artists/kutscher", { vorhanden: kutscher }),
+  // Neue Website (#443): nur Super-Admins fragen an; Status und Adresse schreibt die Funktion.
+  ...(() => {
+    const a = { kennung: "erika", name: "Erika Beispiel", admin: "", von: SUPER, angefordert: JETZT, status: "angefordert" };
+    const neu = (name, erwartung, wer, daten) => fall(name, erwartung, wer, "create", "neueWebsites/x", { daten });
+    return [
+      neu("Super-Admin fragt eine neue Website an", "ALLOW", als(SUPER), a),
+      neu("Admin legt keine Website an", "DENY", als(ADMIN), { ...a, von: ADMIN }),
+      neu("Neue Website ohne Anmeldung", "DENY", undefined, a),
+      neu("Neue Website im Namen anderer", "DENY", als(SUPER), { ...a, von: ADMIN }),
+      neu("Neue Website, schon „angelegt“", "DENY", als(SUPER), { ...a, status: "angelegt" }),
+      neu("Neue Website mit eigener Adresse", "DENY", als(SUPER), { ...a, adresse: "https://x.example.org" }),
+      fall("Super-Admin liest seine Anfrage", "ALLOW", als(SUPER), "get", "neueWebsites/x", { vorhanden: a }),
+      fall("Admin liest keine Anfragen", "DENY", als(ADMIN), "get", "neueWebsites/x", { vorhanden: a }),
+      fall("Anfrage ändert nur die Funktion", "DENY", als(SUPER), "update", "neueWebsites/x", { daten: { ...a, status: "angelegt" }, vorhanden: a }),
+    ];
+  })(),
+
   // Register der Websites (#443): nur Super-Admins lesen, niemand schreibt über die Regeln.
   ...(() => {
     const w = { adresse: "https://allenz.werkverzeichnis-c25.pages.dev" };

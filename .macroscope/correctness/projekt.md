@@ -48,7 +48,9 @@ in Cloud Build neu und deployt sie zu Cloudflare Pages.
   statischer Import von Firebase in `Layout.astro` oder in Komponenten der
   öffentlichen Seiten ist ein Fehler.
 - Jede Website gehört zu genau einer Künstler:in (`KUENSTLER` in
-  `firebaseClient.js`). Künstler:innen anlegen gehört nicht in die Oberfläche.
+  `firebaseClient.js`). Neue legen nur Super-Admins an, über
+  eine Anfrage in `neueWebsites`, die `gcf/websites.js` prüft und ausführt (#443);
+  der Browser schreibt nie selbst ein neues `artists/{id}`.
 - Die Verwaltung (`src/pages/verwaltung/`, `VerwaltungLayout.astro`) ist immer
   hell; die öffentliche Website hat einen dunklen Modus (`dark:`-Klassen).
 
