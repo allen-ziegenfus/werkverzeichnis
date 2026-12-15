@@ -101,13 +101,16 @@ test("Neue Website: Fehler stehen im Dialog, die Eingaben bleiben", async ({ ver
   await expect(dialog(page).getByRole("link")).toHaveAttribute("href", "https://jemand.example.org/verwaltung/");
 });
 
-test("Neue Website: gescheiterter erster Build; Escape schließt", async ({ verwaltung }) => {
+test("Neue Website: gescheiterter erster Build, noch einmal bauen; Escape schließt", async ({ verwaltung }) => {
   const page = await verwaltung("/verwaltung/", { daten: register, schalter: { __superAdmin: true, __bauStatus: "fehler" } });
   await dialogOeffnen(page);
   await dialog(page).getByLabel(/^Name/).fill("Erika B");
   await dialog(page).getByLabel("Kennung").fill("erika-b");
   await dialog(page).getByRole("button", { name: "Anlegen" }).click();
-  await expect(dialog(page).getByRole("status")).toContainText("der erste Build ist gescheitert");
+  await expect(dialog(page).getByRole("status")).toContainText("der Build ist gescheitert");
+  await dialog(page).getByRole("button", { name: "Noch einmal bauen" }).click();
+  await expect(dialog(page).getByRole("link")).toHaveAttribute("href", "https://erika-b.example.org/verwaltung/");
+  expect(Object.keys(await daten(page)).filter(k => k.startsWith("artists/erika-b/veroeffentlichungen/"))).toHaveLength(2);
   await page.keyboard.press("Escape");
   await expect(dialog(page)).toHaveCount(0);
 });

@@ -42,6 +42,9 @@ export const websiteAnlegen = onDocumentCreated({
     });
   } catch (e) {
     logger.error(e);
-    await ref.update({ status: "fehler", meldung: String(e.message ?? e) });
+    // Nur solange nichts angelegt ist: Der Commit kann durch sein, auch wenn seine Antwort verloren ging.
+    await db.runTransaction(async tx => {
+      if ((await tx.get(ref)).get("status") === "angefordert") tx.update(ref, { status: "fehler", meldung: String(e.message ?? e) });
+    });
   }
 });

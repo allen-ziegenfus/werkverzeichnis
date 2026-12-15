@@ -119,7 +119,8 @@ service cloud.firestore {
     match /artists/{kuenstler} {
       allow get: if darf(kuenstler, "lesen");
       // Kein list und kein create: Jede Website hat genau eine Künstler:in; angelegt
-      // wird sie von der Zentrale (#27) mit IAM, an diesen Regeln vorbei.
+      // wird sie von der Zentrale (#27) oder der Funktion websiteAnlegen (#443), beide mit
+      // IAM, an diesen Regeln vorbei.
 
       // Einstellungen und Rollen sind getrennte Berechtigungen; ein Schreibvorgang
       // braucht die, deren Felder er ändert.

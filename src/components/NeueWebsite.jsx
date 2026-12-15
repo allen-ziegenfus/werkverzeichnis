@@ -17,60 +17,95 @@ const vorschlag = name => name.trim().split(/\s+/).pop().toLowerCase()
 
 const feld = "border p-1 w-full";
 
+// Nach dieser Zeit ohne Antwort der Funktion ein Hinweis (etwa während eines Deploys).
+const LANGSAM = 60_000;
+
 /** `domain`: was hinter der Kennung steht, für die Vorschau der Adresse. */
 export default function NeueWebsite({ domain, schliessen }) {
   const dialog = useRef();
+  const zu = useRef();   // „Schließen“: bekommt den Fokus, wenn das Formular gesperrt wird
   const [name, setName] = useState("");
-  const [eigene, setEigene] = useState();   // undefined: folgt dem Namen
+  const [eigene, setEigene] = useState();     // undefined: folgt dem Namen
   const [admin, setAdmin] = useState("");
-  const [anfrage, setAnfrage] = useState();   // { ref, kennung }, sobald abgeschickt
-  const [stand, setStand] = useState();       // sendet | angefordert | angelegt | fertig | baufehler
+  const [anfrage, setAnfrage] = useState();   // Dokument in neueWebsites, sobald abgeschickt
+  const [bau, setBau] = useState();           // Dokument der Veröffentlichung, sobald angelegt
   const [adresse, setAdresse] = useState();
+  // undefined (Formular) | wartet | langsam | baut | fertig | baufehler | unklar
+  const [stand, setStand] = useState();
   const [fehler, setFehler] = useState();
   const kennung = eigene ?? vorschlag(name);
+  const wer = name.trim();
 
   useEffect(() => { dialog.current.showModal(); }, []);
+  useEffect(() => { if (stand === "wartet") zu.current?.focus(); }, [stand]);
 
-  // Erst die Anfrage, dann ihre erste Veröffentlichung.
   useEffect(() => {
     if (!anfrage) return;
-    const scheitert = e => { setFehler(e.message); setStand(undefined); setAnfrage(undefined); };
-    let wegBau;
-    const weg = onSnapshot(anfrage.ref, d => {
-      if (d.get("status") === "fehler") scheitert(new Error(d.get("meldung") || "Anlegen gescheitert."));
-      if (d.get("status") !== "angelegt" || wegBau) return;
-      setAdresse(d.get("adresse"));
-      setStand("angelegt");
-      wegBau = onSnapshot(doc(db, "artists", anfrage.kennung, "veroeffentlichungen", "erste"), b => {
-        if (b.get("status") === "fertig") setStand("fertig");
-        if (b.get("status") === "fehler") { setStand("baufehler"); setFehler(b.get("meldung")); }
-      }, () => setStand("baufehler"));
-    }, scheitert);
-    return () => { weg(); wegBau?.(); };
+    const uhr = setTimeout(() => setStand(s => s === "wartet" ? "langsam" : s), LANGSAM);
+    const weg = onSnapshot(anfrage, d => {
+      if (d.get("status") === "fehler") {
+        setFehler(d.get("meldung") || "Anlegen gescheitert.");
+        setStand(undefined);
+        setAnfrage(undefined);
+      } else if (d.get("status") === "angelegt") {
+        setAdresse(d.get("adresse"));
+        setStand(s => s === "wartet" || s === "langsam" ? "baut" : s);
+        setBau(b => b ?? doc(db, "artists", d.get("kennung"), "veroeffentlichungen", "erste"));
+      }
+    }, () => setStand("unklar"));
+    return () => { clearTimeout(uhr); weg(); };
   }, [anfrage]);
+
+  useEffect(() => {
+    if (!bau) return;
+    return onSnapshot(bau, d => {
+      if (d.get("status") === "fertig") setStand("fertig");
+      if (d.get("status") === "fehler") { setFehler(d.get("meldung")); setStand("baufehler"); }
+    }, () => setStand("unklar"));
+  }, [bau]);
 
   async function anlegen(e) {
     e.preventDefault();
     setFehler(undefined);
-    setStand("sendet");
+    setStand("wartet");
     try {
-      const ref = await addDoc(collection(db, "neueWebsites"), { kennung, name: name.trim(), admin: admin.trim(),
-        von: auth.currentUser.email, angefordert: serverTimestamp(), status: "angefordert" });
-      setStand("angefordert");
-      setAnfrage({ ref, kennung });
+      setAnfrage(await addDoc(collection(db, "neueWebsites"), { kennung, name: wer, admin: admin.trim(),
+        von: auth.currentUser.email, angefordert: serverTimestamp(), status: "angefordert" }));
     } catch (f) {
       setFehler(f.message);
       setStand(undefined);
     }
   }
 
+  // Wie der Knopf „Veröffentlichen“ der neuen Website; ihre Verwaltung gibt es ohne ersten Build noch nicht.
+  async function nochmal() {
+    setFehler(undefined);
+    setStand("baut");
+    try {
+      setBau(await addDoc(collection(db, "artists", kennung, "veroeffentlichungen"), { von: auth.currentUser.email,
+        angefordert: serverTimestamp(), status: "angefordert", notiz: "Neue Website, noch einmal" }));
+    } catch (f) {
+      setFehler(f.message);
+      setStand("baufehler");
+    }
+  }
+
+  const meldung = {
+    wartet: "Wird angelegt…",
+    langsam: "Noch keine Antwort. Vielleicht wird gerade eine neue Version eingespielt; später noch einmal im Menü der Websites nachsehen.",
+    baut: `„${wer}“ ist angelegt. Die Website wird jetzt gebaut, das dauert etwa zwei Minuten. Dieses Fenster kann zu.`,
+    fertig: `„${wer}“ ist online. In der Verwaltung dort noch einmal anmelden.`,
+    baufehler: `„${wer}“ ist angelegt, aber der Build ist gescheitert.`,
+    unklar: "Der Stand lässt sich gerade nicht lesen. Es läuft weiter; später im Menü der Websites nachsehen.",
+  }[stand];
+
   return (
     <dialog ref={dialog} aria-labelledby="neue-website" onClose={schliessen}
             className="m-auto w-[min(30rem,calc(100vw-2rem))] rounded border border-stone-950 bg-white p-5 text-sm
                        text-black shadow-lg backdrop:bg-black/50">
       <h2 id="neue-website" className="mb-3 text-lg">Neue Website</h2>
-      {!adresse ? (
-        <form onSubmit={anlegen} className="space-y-3">
+      <form onSubmit={anlegen} className="space-y-3">
+        {!adresse && (
           <fieldset disabled={!!stand} className="space-y-3">
             <label className="block">Name der Künstlerin oder des Künstlers
               <input className={feld} value={name} required maxLength={150} autoFocus autoComplete="off"
@@ -89,28 +124,20 @@ export default function NeueWebsite({ domain, schliessen }) {
                      onChange={e => setAdmin(e.target.value)} />
             </label>
           </fieldset>
-          {fehler && <p role="alert" className="text-red-700">{fehler}</p>}
-          <div className="flex justify-end gap-2">
-            <button type="button" className={knopf} onClick={() => dialog.current.close()}>{stand ? "Schließen" : "Abbrechen"}</button>
-            <button className={hauptknopf} disabled={!!stand}>{stand ? "Wird angelegt…" : "Anlegen"}</button>
-          </div>
-        </form>
-      ) : (
-        <div className="space-y-3">
-          <div role="status">
-            {stand === "angelegt" && <p>„{name.trim()}“ ist angelegt. Die Website wird jetzt gebaut, das dauert etwa zwei Minuten.
-              Dieses Fenster kann zu.</p>}
-            {stand === "fertig" && <p>„{name.trim()}“ ist online. In der Verwaltung dort noch einmal anmelden.</p>}
-            {stand === "baufehler" && <p className="text-red-700">„{name.trim()}“ ist angelegt, aber der erste Build ist
-              gescheitert{fehler ? `: ${fehler}` : "."}</p>}
-          </div>
+        )}
+        {/* Immer im DOM, damit Screenreader jede Änderung ansagen. */}
+        <p role="status" className="empty:hidden">{meldung}</p>
+        <p role="alert" className="text-red-700 empty:hidden">{fehler}</p>
+        {adresse && (
           <p className="break-all">{stand === "fertig"
             ? <a className="underline hover:no-underline" href={`${adresse}/verwaltung/`}>{adresse}/verwaltung/</a> : adresse}</p>
-          <div className="flex justify-end">
-            <button type="button" className={knopf} onClick={() => dialog.current.close()}>Schließen</button>
-          </div>
+        )}
+        <div className="flex justify-end gap-2">
+          <button ref={zu} type="button" className={knopf} onClick={() => dialog.current.close()}>{stand ? "Schließen" : "Abbrechen"}</button>
+          {!stand && <button className={hauptknopf}>Anlegen</button>}
+          {stand === "baufehler" && <button type="button" className={hauptknopf} onClick={nochmal}>Noch einmal bauen</button>}
         </div>
-      )}
+      </form>
     </dialog>
   );
 }
