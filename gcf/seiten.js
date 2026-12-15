@@ -30,7 +30,7 @@ const BELEGT = new Set(["main", "alt", "test", "haupt", "production", "preview"]
  * Pages-Branch ist die Kennung der Künstler:in (höchstens 28 Zeichen: länger
  * kürzt Cloudflare den Alias, zwei Kennungen teilten ihn sich), so kann sie
  * keine andere Website überschreiben. Ein Push auf main baut nur die
- * Projekt-Website neu; eine Website als Daten erst beim nächsten Veröffentlichen. Die Werte gehen in die Shell des Builds
+ * Projekt-Website; ist sie fertig, folgen die Websites als Daten (neueVersion in publish.js). Die Werte gehen in die Shell des Builds
  * (cloudbuild.yaml), darum streng geprüft. Gibt die Substitutionen zurück.
  */
 export function substitutionenFuer(kuenstler, daten, env) {
@@ -42,4 +42,15 @@ export function substitutionenFuer(kuenstler, daten, env) {
     throw new Error(`websites/${kuenstler}: keine gültige adresse (https://…, ohne Pfad).`);
   }
   return { _ARTIST: kuenstler, _SITE: adresse, _PAGES_BRANCH: kuenstler };
+}
+
+/**
+ * Ob `build` (Nachricht von Cloud Build) die Projekt-Website mit dem Code des
+ * Projekt-Branches fertig gebaut hat. Nicht für die Builds der Websites als
+ * Daten: Derselbe Trigger baut sie, sie lösten sich sonst endlos selbst aus.
+ */
+export function istProjektBuild(build, env) {
+  const s = build.substitutions ?? {};
+  return build.status === "SUCCESS" && !!s.COMMIT_SHA && !!env.KUENSTLER && s._ARTIST === env.KUENSTLER
+    && s.BRANCH_NAME === env.BRANCH && s.TRIGGER_NAME === seitenAus(env)[env.KUENSTLER];
 }
