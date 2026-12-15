@@ -102,6 +102,20 @@ service cloud.firestore {
       allow read: if istSuperAdmin();
     }
 
+    // Neue Website (#443): Die Funktion `websiteAnlegen` (gcf/websites.js) prüft die
+    // Angaben, legt Künstler:in und Registereintrag an und schreibt den Status.
+    match /neueWebsites/{anfrage} {
+      allow read: if istSuperAdmin();
+      allow create: if istSuperAdmin()
+        && request.resource.data.keys().hasOnly(["kennung", "name", "admin", "von", "angefordert", "status"])
+        && request.resource.data.kennung is string && request.resource.data.kennung.size() <= 28
+        && request.resource.data.name is string && request.resource.data.name.size() <= 200
+        && request.resource.data.admin is string && request.resource.data.admin.size() <= 200
+        && request.resource.data.von == emailAdresse()
+        && request.resource.data.angefordert == request.time
+        && request.resource.data.status == "angefordert";
+    }
+
     match /artists/{kuenstler} {
       allow get: if darf(kuenstler, "lesen");
       // Kein list und kein create: Jede Website hat genau eine Künstler:in; angelegt

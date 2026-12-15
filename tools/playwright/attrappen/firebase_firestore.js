@@ -79,6 +79,15 @@ export async function addDoc(c, d) {
   // Testdaten: wie die Funktion hochladen (gcf/upload.js), sofort mit Test-URL.
   if (c.pfad.endsWith("/uploads")) d = { ...d, status: "bereit", url: "/__upload/" + d.name,
     pfad: c.pfad.replace(/uploads$/, d.werkgruppe ? "werkgruppen/" + d.werkgruppe : "works/" + d.werk) + "/test-" + d.name };
+  // Wie die Funktion websiteAnlegen (gcf/websites.js, #443); der Build ist sofort fertig.
+  if (c.pfad === "neueWebsites") {
+    if (`websites/${d.kennung}` in daten) d = { ...d, status: "fehler", meldung: `Die Website „${d.kennung}“ gibt es schon.` };
+    else {
+      d = { ...d, status: "angelegt", adresse: `https://${d.kennung}.example.org` };
+      daten[`artists/${d.kennung}`] = { titel: d.name }; daten[`websites/${d.kennung}`] = { adresse: d.adresse };
+      daten[`artists/${d.kennung}/veroeffentlichungen/erste`] = { status: window.__bauStatus ?? "fertig" };
+    }
+  }
   setzen(r, d); return r;
 }
 export const startAfter = () => null; export const documentId = () => "__id";

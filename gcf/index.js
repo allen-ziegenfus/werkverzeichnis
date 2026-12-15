@@ -1,7 +1,7 @@
 /**
  * Cloud Functions: die Webversionen jedes Originals, das in den Firebase-Bucket
- * hochgeladen wird (process.js), das Veröffentlichen (publish.js) und die
- * Upload-URLs der Verwaltung (upload.js).
+ * hochgeladen wird (process.js), das Veröffentlichen (publish.js), die
+ * Upload-URLs der Verwaltung (upload.js) und neue Websites (websites.js).
  * Deployen mit `firebase deploy --only functions`.
  */
 import { initializeApp } from "firebase-admin/app";
@@ -74,3 +74,4 @@ export const bilder = onObjectFinalized({
 
 export { veroeffentlichen, buildStatus } from "./publish.js";
 export { hochladen } from "./upload.js";
+export { websiteAnlegen } from "./websites.js";

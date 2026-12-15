@@ -23,6 +23,19 @@ export function seitenAus(env) {
 const BELEGT = new Set(["main", "alt", "test", "haupt", "production", "preview"]);
 
 /**
+ * Wirft, wenn `kennung` nicht als Kennung und Pages-Branch einer Website als Daten
+ * geht. „pr-…“ ist für die Vorschau je Pull Request reserviert (#293).
+ */
+function pruefeKennung(kennung, env) {
+  if (typeof kennung !== "string" || !/^[a-z0-9]([a-z0-9-]{0,26}[a-z0-9])?$/.test(kennung)) {
+    throw new Error("Kennung: nur Kleinbuchstaben, Ziffern und Bindestriche (nicht am Anfang oder Ende), höchstens 28 Zeichen.");
+  }
+  if (BELEGT.has(kennung) || kennung === env.BRANCH || kennung.startsWith("pr-")) {
+    throw new Error(`Die Kennung „${kennung}“ ist reserviert.`);
+  }
+}
+
+/**
  * Eine Website ohne eigenen Trigger (#444): Sie steht als Daten in
  * websites/{kuenstler} (`adresse`, #443; nur das Admin SDK schreibt es,
  * Super-Admins lesen es) und baut mit dem Trigger der
@@ -34,9 +47,7 @@ const BELEGT = new Set(["main", "alt", "test", "haupt", "production", "preview"]
  * (cloudbuild.yaml), darum streng geprüft. Gibt die Substitutionen zurück.
  */
 export function substitutionenFuer(kuenstler, daten, env) {
-  if (!/^[a-z0-9][a-z0-9-]{0,27}$/.test(kuenstler) || BELEGT.has(kuenstler) || kuenstler === env.BRANCH) {
-    throw new Error(`„${kuenstler}“ geht nicht als Pages-Branch einer Website.`);
-  }
+  pruefeKennung(kuenstler, env);
   const adresse = daten?.adresse;
   if (typeof adresse !== "string" || !/^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(adresse)) {
     throw new Error(`websites/${kuenstler}: keine gültige adresse (https://…, ohne Pfad).`);
@@ -53,4 +64,29 @@ export function istProjektBuild(build, env) {
   const s = build.substitutions ?? {};
   return build.status === "SUCCESS" && !!s.COMMIT_SHA && !!env.KUENSTLER && s._ARTIST === env.KUENSTLER
     && s.BRANCH_NAME === env.BRANCH && s.TRIGGER_NAME === seitenAus(env)[env.KUENSTLER];
+}
+
+/**
+ * Was eine neue Website als Daten bekommt (#443), aus der Anfrage der Verwaltung
+ * (`kennung`, `name`, `admin` oder leer): ihre Adresse neben der der
+ * Projekt-Website (`projektAdresse`, https://<KUENSTLER>.<domain>) und das
+ * Künstler:in-Dokument ohne updatedAt. Felder und Vorgaben wie zentrale/kuenstler.js
+ * und gueltigerKuenstler in firestore.rules. Wirft mit einer Meldung für die Verwaltung.
+ */
+export function neueWebsite({ kennung, name, admin }, projektAdresse, env) {
+  pruefeKennung(kennung, env);
+  if (Object.hasOwn(seitenAus(env), kennung)) throw new Error(`Die Website „${kennung}“ gibt es schon.`);
+  const titel = String(name ?? "").trim();
+  if (!titel) throw new Error("Der Name fehlt.");
+  if (titel.length > 150) throw new Error("Name: höchstens 150 Zeichen.");
+  const email = String(admin ?? "").trim().toLowerCase();
+  if (email && (email.length > 200 || !/^[^\s@`\\]+@[^\s@`\\]+\.[^\s@`\\]+$/.test(email))) throw new Error("Keine gültige E-Mail-Adresse.");
+  const anfang = `https://${env.KUENSTLER}.`;
+  if (!projektAdresse?.startsWith(anfang)) throw new Error(`websites/${env.KUENSTLER}: Adresse beginnt nicht mit ${anfang}`);
+  const adresse = `https://${kennung}.${projektAdresse.slice(anfang.length)}`;
+  substitutionenFuer(kennung, { adresse }, env);   // dieselbe Prüfung wie beim Bauen
+  return { adresse, kuenstler: {
+    titel, websiteTitel: `Werkverzeichnis von ${titel}`, titelZeile1: "Werkverzeichnis von", titelZeile2: titel,
+    copyright: titel, roles: email ? { [email]: "admin" } : {},
+  } };
 }
