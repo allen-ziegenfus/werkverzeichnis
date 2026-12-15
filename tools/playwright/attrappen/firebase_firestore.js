@@ -58,7 +58,13 @@ export async function getDocs(q) {
     .map(k => snapDok({ art: "dok", pfad: k, id: k.split("/").pop() }));
   return { docs, size: docs.length, empty: !docs.length, forEach: f => docs.forEach(f) };
 }
-export function onSnapshot(r, ok) { (r.art === "dok" ? getDoc(r) : getDocs(r)).then(ok); return () => {}; }
+// Meldet einmal und erneut, wenn ein Test nach einer Änderung an __daten window.__melden() ruft.
+const hoerer = new Set(); window.__melden = () => hoerer.forEach(f => f());
+export function onSnapshot(r, ok) {
+  const melden = () => (r.art === "dok" ? getDoc(r) : getDocs(r)).then(s => hoerer.has(melden) && ok(s));
+  hoerer.add(melden); melden();
+  return () => hoerer.delete(melden);
+}
 function setzen(r, d) { daten[r.pfad] = kopie(d); }
 function aendern(r, felder) {
   const d = daten[r.pfad] ?? {};

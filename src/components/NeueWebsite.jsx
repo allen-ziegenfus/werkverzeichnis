@@ -85,11 +85,18 @@ export default function NeueWebsite({ domain, schliessen }) {
   const wer = name.trim();
 
   useEffect(() => { dialog.current.showModal(); }, []);
-  useEffect(() => { if (stand === "wartet") zu.current?.focus(); }, [stand]);
+  useEffect(() => {
+    if (stand !== "wartet") return;
+    zu.current?.focus();
+    const uhr = setTimeout(() => setStand(s => s === "wartet" ? "langsam" : s), LANGSAM);   // auch offline
+    return () => clearTimeout(uhr);
+  }, [stand]);
+
+  // Ein Ergebnis bleibt stehen, auch wenn danach die Verbindung abbricht.
+  const unlesbar = () => setStand(s => s === "fertig" || s === "baufehler" ? s : "unklar");
 
   useEffect(() => {
     if (!anfrage) return;
-    const uhr = setTimeout(() => setStand(s => s === "wartet" ? "langsam" : s), LANGSAM);
     const weg = onSnapshot(anfrage, d => {
       if (d.get("status") === "fehler") {
         setFehler(d.get("meldung") || "Anlegen gescheitert.");
@@ -100,8 +107,8 @@ export default function NeueWebsite({ domain, schliessen }) {
         setStand(s => s === "wartet" || s === "langsam" ? "baut" : s);
         setBau(b => b ?? doc(db, "artists", d.get("kennung"), "veroeffentlichungen", "erste"));
       }
-    }, () => setStand("unklar"));
-    return () => { clearTimeout(uhr); weg(); };
+    }, unlesbar);
+    return weg;
   }, [anfrage]);
 
   useEffect(() => {
@@ -109,7 +116,7 @@ export default function NeueWebsite({ domain, schliessen }) {
     return onSnapshot(bau, d => {
       if (d.get("status") === "fertig") setStand("fertig");
       if (d.get("status") === "fehler") { setFehler(d.get("meldung")); setStand("baufehler"); }
-    }, () => setStand("unklar"));
+    }, unlesbar);
   }, [bau]);
 
   async function anlegen(e) {
@@ -129,6 +136,7 @@ export default function NeueWebsite({ domain, schliessen }) {
   async function nochmal() {
     setFehler(undefined);
     setStand("baut");
+    zu.current?.focus();   // der Knopf verschwindet
     try {
       setBau(await addDoc(collection(db, "artists", kennung, "veroeffentlichungen"), { von: auth.currentUser.email,
         angefordert: serverTimestamp(), status: "angefordert", notiz: "Neue Website, noch einmal" }));

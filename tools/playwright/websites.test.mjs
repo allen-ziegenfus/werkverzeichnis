@@ -129,7 +129,31 @@ test("Neue Website: Schritte während des Builds, danach „wird gebaut“ im Me
   await knopf(page).click();
   await expect(eintrag(page, /Erika Muster/)).toContainText("wird gebaut");
   await expect(eintrag(page, /Allen Ziegenfus/)).not.toContainText("wird gebaut");
+  await page.setViewportSize({ width: 390, height: 700 });
+  await expect(eintrag(page, /Erika Muster/)).toBeInViewport({ ratio: 1 });
+  await page.setViewportSize({ width: 1200, height: 900 });
   await page.screenshot({ path: info.outputPath("menue-baut.png"), clip: { x: 0, y: 0, width: 1200, height: 420 } });
+});
+
+const erste = (page, status) => page.evaluate(s => {
+  window.__daten["artists/muster/veroeffentlichungen/erste"].status = s; window.__melden(); }, status);
+
+test("Neue Website: Dialog und Menü folgen dem Build", async ({ verwaltung }) => {
+  const page = await verwaltung("/verwaltung/", { daten: register, schalter: { __superAdmin: true, __bauStatus: "läuft" } });
+  await dialogOeffnen(page);
+  await dialog(page).getByLabel(/^Name/).fill("Erika Muster");
+  await dialog(page).getByRole("button", { name: "Anlegen" }).click();
+  await expect(dialog(page).getByRole("status")).toContainText("wird jetzt gebaut");
+  await erste(page, "fertig");
+  await expect(dialog(page).getByRole("link")).toHaveAttribute("href", "https://muster.example.org/verwaltung/");
+  await erste(page, "läuft");
+  await dialog(page).getByRole("button", { name: "Schließen" }).click();
+  await knopf(page).click();
+  await expect(eintrag(page, /Erika Muster/)).toContainText("wird gebaut");
+  await erste(page, "fehler");
+  await expect(eintrag(page, /Erika Muster/)).toContainText("Build gescheitert");
+  await erste(page, "fertig");
+  await expect(eintrag(page, /Erika Muster/)).not.toContainText(/gebaut|gescheitert/);
 });
 
 test("Personen & Rollen: Hinweis für Super-Admins", async ({ verwaltung }, info) => {
