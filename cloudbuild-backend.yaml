@@ -44,7 +44,7 @@ steps:
         && { deploy || { echo "Noch einmal in 60 s (Rechte wirken manchmal verzögert, #169)"; sleep 60; deploy; }; }
 
   # Offene Datenmigrationen (gcf/migrationen/, #261), nach Regeln und Funktionen.
-  # Je Website des Projekts (#409): aus _SEITEN bzw. _ARTIST und die Websites als Daten (#444).
+  # Je Website des Projekts (#409): aus _SEITEN bzw. _ARTIST und dem Register websites/ (#443, #444).
   - id: migrationen
     name: node:22
     dir: gcf

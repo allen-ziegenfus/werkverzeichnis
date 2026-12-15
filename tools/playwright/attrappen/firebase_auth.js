@@ -1,6 +1,7 @@
 // Attrappe von firebase/auth für die Playwright-Tests (#321): immer angemeldet als testperson@example.org.
+// Schalter: window.__superAdmin (Claim superAdmin, #443).
 const nutzer = { email: "testperson@example.org", uid: "test", displayName: "Testperson",
-  getIdTokenResult: async () => ({ claims: {} }), getIdToken: async () => "test" };
+  getIdTokenResult: async () => ({ claims: window.__superAdmin ? { superAdmin: true } : {} }), getIdToken: async () => "test" };
 export const getAuth = () => ({ currentUser: nutzer });
 export function onAuthStateChanged(a, f) { setTimeout(() => f(nutzer)); return () => {}; }
 export class GoogleAuthProvider { setCustomParameters() {} addScope() {} }

@@ -7,6 +7,7 @@ import { auth, KUENSTLER } from "./firebaseClient.js";
 import { verlassen } from "./ungespeichert.js";
 import { Stand } from "./Veroeffentlichen.jsx";
 import { useZugang } from "./Zugang.jsx";
+import WebsiteMenue from "./WebsiteMenue.jsx";
 
 /**
  * Kopf der Verwaltung: Reiter für die Bereiche, die man darf, der Stand der
@@ -33,9 +34,7 @@ export default function VerwaltungKopf({ kuenstlerName, aktiv }) {
   return (
     <header ref={setKopf} className="sticky z-40 border-b border-stone-950 bg-stone-900 text-stone-100 text-sm">
       <div ref={oben} className="max-w-5xl mx-auto px-4 pt-3 flex flex-wrap items-baseline gap-x-4 gap-y-1">
-        <a href="/verwaltung/" className="text-base">
-          <b>Verwaltung</b> · {kuenstlerName}
-        </a>
+        <WebsiteMenue kuenstlerName={kuenstlerName} superAdmin={wer?.superAdmin === true} />
         <span className="ml-auto text-stone-300">
           <a className={link} href="/">← Zur Website</a>
           {nutzer && (

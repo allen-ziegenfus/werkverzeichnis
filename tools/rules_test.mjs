@@ -183,6 +183,23 @@ const faelle = [
     { daten: { ...kutscher, roles: { ...kutscher.roles, [FREMDE]: "owner" }, updatedAt: JETZT }, vorhanden: kutscher }),
 
   fall("auch Super-Admins listen keine Künstler:innen", "DENY", als(SUPER), "list", "artists/kutscher", { vorhanden: kutscher }),
+  // Register der Websites (#443): nur Super-Admins lesen, niemand schreibt über die Regeln.
+  ...(() => {
+    const w = { adresse: "https://allenz.werkverzeichnis-c25.pages.dev" };
+    return [
+      fall("Super-Admin listet das Register der Websites", "ALLOW", als(SUPER), "list", "websites/allenz", { vorhanden: w }),
+      fall("Super-Admin liest einen Eintrag im Register", "ALLOW", als(SUPER), "get", "websites/allenz", { vorhanden: w }),
+      fall("Admin liest das Register nicht", "DENY", als(ADMIN), "list", "websites/allenz", { vorhanden: w }),
+      fall("Fremde lesen das Register nicht", "DENY", als(FREMDE), "get", "websites/allenz", { vorhanden: w }),
+      fall("Ohne Anmeldung kein Register", "DENY", undefined, "get", "websites/allenz", { vorhanden: w }),
+      fall("auch Super-Admins schreiben das Register nicht", "DENY", als(SUPER), "create", "websites/neu", { daten: w }),
+      fall("Super-Admins ändern keine Adresse", "DENY", als(SUPER), "update", "websites/allenz",
+        { daten: { adresse: "https://main.werkverzeichnis-c25.pages.dev" }, vorhanden: w }),
+      fall("Super-Admins löschen keinen Eintrag", "DENY", als(SUPER), "delete", "websites/allenz", { vorhanden: w }),
+      fall("Super-Admin mit unbestätigter E-Mail liest das Register nicht", "DENY",
+        anmeldung(SUPER, { superAdmin: true, bestaetigt: false }), "get", "websites/allenz", { vorhanden: w }),
+    ];
+  })(),
   fall("Mitglied listet nicht", "DENY", als(EDITOR), "list", "artists/kutscher", { vorhanden: kutscher }),
   fall("Fremde listet nicht", "DENY", als(FREMDE), "list", "artists/kutscher", { vorhanden: kutscher }),
   fall("unbestätigte E-Mail liest nicht", "DENY", anmeldung(EDITOR, { bestaetigt: false }), "get",
