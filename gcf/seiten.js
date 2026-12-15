@@ -24,8 +24,8 @@ const BELEGT = new Set(["main", "alt", "test", "haupt", "production", "preview"]
 
 /**
  * Eine Website ohne eigenen Trigger (#444): Sie steht als Daten in
- * artists/{kuenstler}/intern/seite (`adresse`; keine Regel passt auf intern,
- * nur Super-Admins über das Admin SDK schreiben es) und baut mit dem Trigger der
+ * websites/{kuenstler} (`adresse`, #443; nur das Admin SDK schreibt es,
+ * Super-Admins lesen es) und baut mit dem Trigger der
  * Projekt-Website, deren Substitutionen beim Start ersetzt werden. Der
  * Pages-Branch ist die Kennung der Künstler:in (höchstens 28 Zeichen: länger
  * kürzt Cloudflare den Alias, zwei Kennungen teilten ihn sich), so kann sie
@@ -39,7 +39,7 @@ export function substitutionenFuer(kuenstler, daten, env) {
   }
   const adresse = daten?.adresse;
   if (typeof adresse !== "string" || !/^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(adresse)) {
-    throw new Error(`artists/${kuenstler}/intern/seite: keine gültige adresse (https://…, ohne Pfad).`);
+    throw new Error(`websites/${kuenstler}: keine gültige adresse (https://…, ohne Pfad).`);
   }
   return { _ARTIST: kuenstler, _SITE: adresse, _PAGES_BRANCH: kuenstler };
 }

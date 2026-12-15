@@ -63,14 +63,14 @@ async function freigeben(kuenstlerRef, meldung) {
 
 /**
  * Der Build einer Künstler:in: ihr eigener Trigger (Terraform, SEITEN), sonst
- * eine Website als Daten (#444) mit dem Trigger der Projekt-Website (KUENSTLER)
+ * eine Website als Daten (websites/{a}, #443/#444) mit dem Trigger der Projekt-Website (KUENSTLER)
  * und eigenen Substitutionen. null, wenn es keine gibt.
  */
 async function seiteVon(kuenstlerRef) {
   const kuenstler = kuenstlerRef.id;
   if (SEITEN[kuenstler]) return SEITEN[kuenstler];
   const haupt = SEITEN[process.env.KUENSTLER];
-  const daten = (await kuenstlerRef.collection("intern").doc("seite").get()).data();
+  const daten = (await db().collection("websites").doc(kuenstler).get()).data();
   if (!haupt || !daten) return null;
   return { ...haupt, substitutionen: substitutionenFuer(kuenstler, daten, process.env) };
 }

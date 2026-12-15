@@ -95,6 +95,13 @@ service cloud.firestore {
         && passtZu(getAfter(einstellungsverlauf(kuenstler, d.lastChange)).data.nachher, d);
     }
 
+    // Die Websites des Projekts (#443): je Künstler:in die Adresse (`adresse`). Websites
+    // ohne eigenen Trigger baut das Veröffentlichen von dort (#444). Nur Super-Admins
+    // lesen (Menü der Verwaltung); geschrieben wird nur über das Admin SDK.
+    match /websites/{website} {
+      allow read: if istSuperAdmin();
+    }
+
     match /artists/{kuenstler} {
       allow get: if darf(kuenstler, "lesen");
       // Kein list und kein create: Jede Website hat genau eine Künstler:in; angelegt
