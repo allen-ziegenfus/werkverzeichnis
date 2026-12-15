@@ -172,22 +172,31 @@ async function geaendertSeit(tx, kuenstlerRef, t) {
 /**
  * Neuer Code für die Websites als Daten (#443): je Eintrag im Register ohne
  * eigenen Trigger eine Anfrage wie vom Knopf in der Verwaltung; `veroeffentlichen`
- * baut sie, mit Sperre und Warten. Erst nach dem Build der Projekt-Website: Code,
- * mit dem sie scheitert, erreicht die anderen nicht. Die Kennung der Anfrage kommt
- * vom Build, denn Pub/Sub kann die Nachricht erneut zustellen.
+ * baut sie, mit Sperre und Warten. Nach jedem erfolgreichen Build der
+ * Projekt-Website, auch einer Veröffentlichung: Sie kann einen gescheiterten
+ * Push-Build nachholen. Einmal je Commit, denn er ist die Kennung der Anfrage; das
+ * fängt auch wiederholte Nachrichten ab. Gebaut wird die Spitze des Branches, die
+ * schon neuer sein kann als `commit`. Wirft nicht: Der nächste Build holt es nach.
  */
-async function neueVersion(buildId) {
-  const websites = (await db().collection("websites").get()).docs.filter(d => !Object.hasOwn(SEITEN, d.id));
-  const ergebnisse = await Promise.allSettled(websites.map(async ({ id }) => {
-    const kuenstlerRef = db().collection("artists").doc(id);
-    if (!(await kuenstlerRef.get()).exists) return;   // Tippfehler im Register
-    await kuenstlerRef.collection("veroeffentlichungen").doc(`code-${buildId}`).create({
-      von: "automatisch", notiz: "Neue Version der Website", neueVersion: true,
-      angefordert: FieldValue.serverTimestamp(), status: "angefordert" });
-    logger.info(`${id}: neue Version nach build ${buildId}`);
-  }));
-  for (const e of ergebnisse) {
-    if (e.status === "rejected" && e.reason?.code !== 6) logger.error(e.reason);   // 6: ALREADY_EXISTS, schon angelegt
+async function neueVersion(commit) {
+  try {
+    const websites = (await db().collection("websites").get()).docs.filter(d => !Object.hasOwn(SEITEN, d.id));
+    const ergebnisse = await Promise.allSettled(websites.map(async ({ id }) => {
+      const kuenstlerRef = db().collection("artists").doc(id);
+      if (!(await kuenstlerRef.get()).exists) {
+        logger.warn(`websites/${id}: keine Künstler:in artists/${id}, nicht gebaut`);
+        return;
+      }
+      await kuenstlerRef.collection("veroeffentlichungen").doc(`code-${commit}`).create({
+        von: "automatisch", notiz: "Neue Version der Website", neueVersion: true,
+        angefordert: FieldValue.serverTimestamp(), status: "angefordert" });
+      logger.info(`${id}: neue Version ${commit}`);
+    }));
+    for (const e of ergebnisse) {
+      if (e.status === "rejected" && e.reason?.code !== 6) logger.error(e.reason);   // 6: ALREADY_EXISTS, schon angelegt
+    }
+  } catch (e) {
+    logger.error(e);
   }
 }
 
@@ -200,10 +209,8 @@ export const buildStatus = onMessagePublished({
   const status = ENDE[build.status];
   if (!status) return;                       // wartet noch oder läuft
   const anfragen = await db().collectionGroup("veroeffentlichungen").where("buildId", "==", build.id).get();
-  if (anfragen.empty) {                      // ein Build nach Push, keine Veröffentlichung
-    if (istProjektBuild(build, process.env)) await neueVersion(build.id);
-    return;
-  }
+  if (istProjektBuild(build, process.env)) await neueVersion(build.substitutions.COMMIT_SHA);
+  if (anfragen.empty) return;                // ein Build nach Push, keine Veröffentlichung
   const gelesen = lesezeit(build);
   const stapel = db().batch();
   for (const d of anfragen.docs) {

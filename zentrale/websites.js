@@ -69,11 +69,14 @@ async function letzteVeroeffentlichung(w) {
 
 /**
  * Der letzte Build eines Triggers der Seite: Seite (Push oder Veröffentlichen)
- * oder Backend (#98); mit `nurErfolg` der letzte erfolgreiche (#146).
+ * oder Backend (#98); mit `nurErfolg` der letzte erfolgreiche (#146). Den
+ * Trigger der Seite teilen sich alle Websites als Daten im Projekt (#444), darum
+ * dort nur die Builds dieser Künstler:in.
  */
 export async function letzterBuild(w, trigger = w.trigger, nurErfolg = false) {
   // Nach dem Namen filtern; trigger_id bräuchte zusätzlich das Recht, Trigger zu lesen.
-  const filter = encodeURIComponent(`substitutions.TRIGGER_NAME="${trigger}"${nurErfolg ? ' AND status="SUCCESS"' : ""}`);
+  const nurSeite = trigger === w.trigger ? ` AND substitutions._ARTIST="${w.kuenstler}"` : "";
+  const filter = encodeURIComponent(`substitutions.TRIGGER_NAME="${trigger}"${nurSeite}${nurErfolg ? ' AND status="SUCCESS"' : ""}`);
   const { builds = [] } = await api(
     `https://cloudbuild.googleapis.com/v1/projects/${w.projekt}/locations/${REGION}/builds?pageSize=1&filter=${filter}`);
   const b = builds[0];

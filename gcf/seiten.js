@@ -51,6 +51,6 @@ export function substitutionenFuer(kuenstler, daten, env) {
  */
 export function istProjektBuild(build, env) {
   const s = build.substitutions ?? {};
-  return build.status === "SUCCESS" && !!env.KUENSTLER && s._ARTIST === env.KUENSTLER
+  return build.status === "SUCCESS" && !!s.COMMIT_SHA && !!env.KUENSTLER && s._ARTIST === env.KUENSTLER
     && s.BRANCH_NAME === env.BRANCH && s.TRIGGER_NAME === seitenAus(env)[env.KUENSTLER];
 }
