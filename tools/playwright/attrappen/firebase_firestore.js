@@ -14,7 +14,8 @@ export const serverTimestamp = () => ts();
 export const initializeFirestore = () => ({});
 export const setLogLevel = s => { window.__logLevel = s; };
 export const getFirestore = () => ({});
-const pfad = (p, s) => ((p && p.pfad ? p.pfad + "/" : "") + s.join("/")).replace(/^artists\/[^/]*/, "artists/k");
+// Andere Künstler:innen nur, wenn es sie in den Testdaten gibt (Menü der Websites, #443); sonst „k“.
+const pfad = (p, s) => ((p && p.pfad ? p.pfad + "/" : "") + s.join("/")).replace(/^artists\/[^/]*/, a => a in daten ? a : "artists/k");
 export function doc(p, ...s) {
   if (p?.art === "sammlung" && !s.length) s = ["auto" + (++n)];
   const x = pfad(p?.pfad ? p : null, s);
