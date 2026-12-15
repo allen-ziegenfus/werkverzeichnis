@@ -44,7 +44,7 @@ steps:
         && { deploy || { echo "Noch einmal in 60 s (Rechte wirken manchmal verzögert, #169)"; sleep 60; deploy; }; }
 
   # Offene Datenmigrationen (gcf/migrationen/, #261), nach Regeln und Funktionen.
-  # Je Website des Projekts (#409); ohne _SEITEN die eine aus _ARTIST.
+  # Je Website des Projekts (#409): aus _SEITEN bzw. _ARTIST und die Websites als Daten (#444).
   - id: migrationen
     name: node:22
     dir: gcf
@@ -52,7 +52,7 @@ steps:
     args:
       - -c
       - >-
-        seiten=$$(node -e 'import("./seiten.js").then(m => console.log(Object.keys(m.seitenAus(process.env)).join(" ")))') || exit 1;
+        seiten=$$(node kuenstler_liste.js) || exit 1;
         [ -n "$$seiten" ] || { echo "Keine Künstler:in für die Migrationen (_ARTIST, _SEITEN)."; exit 1; };
         for k in $$seiten; do echo "== $$k"; KUENSTLER=$$k node migrieren.js || exit 1; done
     env:
