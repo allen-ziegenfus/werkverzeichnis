@@ -10,13 +10,16 @@
  * alle wartenden Anfragen, denn ein Build liest, was beim Start in Firestore steht.
  * Hat sich seit dem, was der erfolgreiche Build gelesen hat, nichts geändert,
  * sind die wartenden ohne neuen Build fertig (#4).
+ *
+ * Nach einem Push baut der Trigger nur die Projekt-Website; ist sie fertig, legt
+ * `buildStatus` für jede Website als Daten selbst eine Anfrage an (neueVersion, #443).
  */
 import { getFirestore, FieldValue, Timestamp } from "firebase-admin/firestore";
 import { CloudBuildClient } from "@google-cloud/cloudbuild";
 import { onDocumentCreated } from "firebase-functions/v2/firestore";
 import { onMessagePublished } from "firebase-functions/v2/pubsub";
 import { logger } from "firebase-functions";
-import { seitenAus, substitutionenFuer } from "./seiten.js";
+import { istProjektBuild, seitenAus, substitutionenFuer } from "./seiten.js";
 
 const PROJEKT = process.env.GCLOUD_PROJECT;
 const REGION = "europe-west3";
@@ -166,6 +169,28 @@ async function geaendertSeit(tx, kuenstlerRef, t) {
   return (k.get("updatedAt")?.toMillis() ?? 0) > t.toMillis() || rest.some(s => !s.empty);
 }
 
+/**
+ * Neuer Code für die Websites als Daten (#443): je Eintrag im Register ohne
+ * eigenen Trigger eine Anfrage wie vom Knopf in der Verwaltung; `veroeffentlichen`
+ * baut sie, mit Sperre und Warten. Erst nach dem Build der Projekt-Website: Code,
+ * mit dem sie scheitert, erreicht die anderen nicht. Die Kennung der Anfrage kommt
+ * vom Build, denn Pub/Sub kann die Nachricht erneut zustellen.
+ */
+async function neueVersion(buildId) {
+  const websites = (await db().collection("websites").get()).docs.filter(d => !Object.hasOwn(SEITEN, d.id));
+  const ergebnisse = await Promise.allSettled(websites.map(async ({ id }) => {
+    const kuenstlerRef = db().collection("artists").doc(id);
+    if (!(await kuenstlerRef.get()).exists) return;   // Tippfehler im Register
+    await kuenstlerRef.collection("veroeffentlichungen").doc(`code-${buildId}`).create({
+      von: "automatisch", notiz: "Neue Version der Website", neueVersion: true,
+      angefordert: FieldValue.serverTimestamp(), status: "angefordert" });
+    logger.info(`${id}: neue Version nach build ${buildId}`);
+  }));
+  for (const e of ergebnisse) {
+    if (e.status === "rejected" && e.reason?.code !== 6) logger.error(e.reason);   // 6: ALREADY_EXISTS, schon angelegt
+  }
+}
+
 export const buildStatus = onMessagePublished({
   topic: "cloud-builds",
   region: REGION,
@@ -175,7 +200,10 @@ export const buildStatus = onMessagePublished({
   const status = ENDE[build.status];
   if (!status) return;                       // wartet noch oder läuft
   const anfragen = await db().collectionGroup("veroeffentlichungen").where("buildId", "==", build.id).get();
-  if (anfragen.empty) return;                // ein Build nach Push, keine Veröffentlichung
+  if (anfragen.empty) {                      // ein Build nach Push, keine Veröffentlichung
+    if (istProjektBuild(build, process.env)) await neueVersion(build.id);
+    return;
+  }
   const gelesen = lesezeit(build);
   const stapel = db().batch();
   for (const d of anfragen.docs) {
@@ -194,8 +222,9 @@ export const buildStatus = onMessagePublished({
     const wartend = await tx.get(kuenstlerRef.collection("veroeffentlichungen").where("status", "==", "wartet"));
     // Erst nach den wartenden Anfragen prüfen: Wer erst ändert und dann anfragt,
     // dessen Änderung ist hier schon zu sehen. Ohne `gelesen` (ältere Builds)
-    // im Zweifel neu bauen.
+    // im Zweifel neu bauen, ebenso für neuen Code: Der Build lief evtl. noch mit dem alten.
     const nichtsNeues = !wartend.empty && status === "fertig" && gelesen
+      && !wartend.docs.some(d => d.get("neueVersion"))
       && !(await geaendertSeit(tx, kuenstlerRef, gelesen));
     if (wartend.empty || nichtsNeues) {
       for (const d of wartend.docs) {
