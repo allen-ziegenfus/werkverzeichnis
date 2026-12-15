@@ -195,6 +195,9 @@ const faelle = [
       fall("auch Super-Admins schreiben das Register nicht", "DENY", als(SUPER), "create", "websites/neu", { daten: w }),
       fall("Super-Admins ändern keine Adresse", "DENY", als(SUPER), "update", "websites/allenz",
         { daten: { adresse: "https://main.werkverzeichnis-c25.pages.dev" }, vorhanden: w }),
+      fall("Super-Admins löschen keinen Eintrag", "DENY", als(SUPER), "delete", "websites/allenz", { vorhanden: w }),
+      fall("Super-Admin mit unbestätigter E-Mail liest das Register nicht", "DENY",
+        anmeldung(SUPER, { superAdmin: true, bestaetigt: false }), "get", "websites/allenz", { vorhanden: w }),
     ];
   })(),
   fall("Mitglied listet nicht", "DENY", als(EDITOR), "list", "artists/kutscher", { vorhanden: kutscher }),

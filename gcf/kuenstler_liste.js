@@ -10,5 +10,9 @@ import { seitenAus } from "./seiten.js";
 initializeApp();
 const db = getFirestore(process.env.FIRESTORE_DATABASE || "werkverzeichnis");
 const kennungen = new Set(Object.keys(seitenAus(process.env)));
-for (const ref of await db.collection("websites").listDocuments()) kennungen.add(ref.id);
+// Nur Einträge mit Künstler:in: migrieren.js legte sonst intern/schema unter einer
+// Kennung an, die es nicht gibt (etwa nach einem Tippfehler im Register).
+for (const ref of await db.collection("websites").listDocuments()) {
+  if ((await db.collection("artists").doc(ref.id).get()).exists) kennungen.add(ref.id);
+}
 console.log([...kennungen].join(" "));
