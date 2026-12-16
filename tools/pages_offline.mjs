@@ -26,20 +26,24 @@ if (branch === produktion) throw new Error(`„${branch}“ ist der Produktions-
 async function deployments() {
   const alle = [];
   for (let seite = 1; ; seite++) {
-    const { result, result_info: info } = await api(`/deployments?env=preview&per_page=25&page=${seite}`);
+    const { result } = await api(`/deployments?env=preview&per_page=25&page=${seite}`);
     alle.push(...result.filter(d => d.deployment_trigger?.metadata?.branch === branch));
-    if (!result.length || seite >= (info?.total_pages ?? 1)) return alle;
+    if (result.length < 25) return alle;
   }
 }
 
-const liste = await deployments();
+let liste = await deployments();
 console.log(`${projekt}/${branch}: ${liste.length} Deployments`);
 if (!rest.includes("--nur-zeigen")) {
-  // Das älteste zuerst: Die Adresse soll nicht zwischendurch auf eine ältere Fassung zeigen.
-  for (const d of liste.sort((a, b) => a.created_on.localeCompare(b.created_on))) {
-    await api(`/deployments/${d.id}?force=true`, "DELETE");
+  // Mehrere Runden: Löscht nebenher noch jemand, verschieben sich die Seiten der Liste.
+  for (let runde = 1; liste.length; runde++) {
+    if (runde > 5) throw new Error(`Noch ${liste.length} Deployments übrig`);
+    // Das älteste zuerst: Die Adresse soll nicht zwischendurch auf eine ältere Fassung zeigen.
+    for (const d of liste.sort((a, b) => a.created_on.localeCompare(b.created_on))) {
+      await api(`/deployments/${d.id}?force=true`, "DELETE");
+    }
+    await new Promise(r => setTimeout(r, 2000));
+    liste = await deployments();
   }
-  const uebrig = await deployments();
-  if (uebrig.length) throw new Error(`Noch ${uebrig.length} Deployments übrig`);
   console.log("Alle gelöscht.");
 }

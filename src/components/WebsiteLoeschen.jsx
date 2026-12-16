@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
-import { addDoc, collection, doc, limit, onSnapshot, orderBy, query, serverTimestamp } from "firebase/firestore";
-import { auth, db, KUENSTLER, kuenstler } from "./firebaseClient.js";
+import { useEffect, useRef, useState } from "react";
+import { collection, doc, limit, onSnapshot, orderBy, query } from "firebase/firestore";
+import { db, KUENSTLER, kuenstler } from "./firebaseClient.js";
 import { gefahrknopf, knopf } from "./knoepfe.js";
 import { Dreht } from "./Veroeffentlichen.jsx";
-import { bauStand, tag, websiteAendern } from "./websiteAendern.js";
+import { bauStand, nochmalBauen, tag, websiteAendern } from "./websiteAendern.js";
 
 /**
  * „Website löschen“ am Ende der Einstellungen (#443), nur für Super-Admins und nur
@@ -16,6 +16,7 @@ export default function WebsiteLoeschen() {
   const [eingabe, setEingabe] = useState("");
   const [laeuft, setLaeuft] = useState(false);
   const [fehler, setFehler] = useState();
+  const titel = useRef();
 
   useEffect(() => onSnapshot(doc(db, "websites", KUENSTLER), d => setEintrag(d.data()), () => setEintrag(undefined)), []);
   if (!eintrag || eintrag.projekt) return null;
@@ -29,12 +30,13 @@ export default function WebsiteLoeschen() {
       setFehler(e.message);
     } finally {
       setLaeuft(false);
+      titel.current?.focus();   // der Knopf ist weg oder war gesperrt
     }
   }
 
   return (
     <section aria-labelledby="website-loeschen" className="mt-10 space-y-3 rounded border border-red-700 p-4">
-      <h2 id="website-loeschen" className="text-lg font-semibold">Website löschen</h2>
+      <h2 id="website-loeschen" ref={titel} tabIndex={-1} className="text-lg font-semibold">Website löschen</h2>
       {eintrag.geloescht ? (
         <>
           <p>Diese Website ist gelöscht. Werke und Bilder bleiben bis {tag(eintrag.loeschenAb)} erhalten. So lange lässt sie
@@ -67,21 +69,18 @@ export default function WebsiteLoeschen() {
 function Netz() {
   const [bau, setBau] = useState("baut");
   const [fehler, setFehler] = useState();
-  const sammlung = collection(kuenstler, "veroeffentlichungen");
-  useEffect(() => onSnapshot(query(sammlung, orderBy("angefordert", "desc"), limit(1)),
+  useEffect(() => onSnapshot(query(collection(kuenstler, "veroeffentlichungen"), orderBy("angefordert", "desc"), limit(1)),
     s => setBau(bauStand(s.docs)), () => setBau("unklar")), []);
-  // Ein Build einer gelöschten Website nimmt sie vom Netz (gcf/publish.js).
-  const nochmal = () => addDoc(sammlung, { von: auth.currentUser.email, angefordert: serverTimestamp(), status: "angefordert" })
-    .then(() => setFehler(undefined), e => setFehler(e.message));
+  const nochmal = () => nochmalBauen(KUENSTLER).then(() => setFehler(undefined), e => setFehler(e.message));
   return (
     <>
       <p role="status">
         {bau === "baut" && <><Dreht />Sie wird gerade vom Netz genommen, das dauert etwa eine Minute.</>}
         {bau === "fehler" && "Sie ist noch online: Das Abschalten ist gescheitert."}
-        {bau === "unklar" && "Ob sie noch online ist, lässt sich gerade nicht lesen."}
-        {!bau && "Sie ist nicht mehr online."}
+        {bau === "unklar" && "Ob sie noch online ist, ist nicht bekannt."}
+        {bau === "fertig" && "Sie ist nicht mehr online."}
       </p>
-      {bau === "fehler" && <button type="button" className={gefahrknopf} onClick={nochmal}>Noch einmal abschalten</button>}
+      {["fehler", "unklar"].includes(bau) && <button type="button" className={gefahrknopf} onClick={nochmal}>Noch einmal abschalten</button>}
       <p role="alert" className="text-red-700 empty:hidden">{fehler}</p>
     </>
   );

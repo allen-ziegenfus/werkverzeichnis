@@ -72,4 +72,28 @@ test("Menü: gelöschte Website abgesetzt, wiederherstellen", async ({ verwaltun
   await page.screenshot({ path: info.outputPath("menue-geloescht.png"), clip: { x: 0, y: 0, width: 1200, height: 420 } });
   await banner.getByRole("button", { name: "Allen Ziegenfus wiederherstellen" }).click();
   await expect(banner.getByRole("link", { name: /Allen Ziegenfus/ })).toContainText("wird gebaut");
+  await expect(knopf(page)).toBeFocused();
+  await expect(banner.getByRole("status")).toHaveText("Allen Ziegenfus wird wiederhergestellt.");
+});
+
+test("Menü: gescheitertes Abschalten und gescheiterter Build lassen sich wiederholen", async ({ verwaltung }, info) => {
+  const page = await verwaltung("/verwaltung/", { schalter: { __superAdmin: true, __bauStatus: "fertig" }, daten: d => {
+    register(d);
+    const gescheitert = { status: "fehler", angefordert: { __ms: Date.UTC(2026, 11, 15) } };
+    d["artists/erika"] = { titel: "Erika B" }; d["websites/erika"] = { adresse: "https://erika.example.org" };
+    d["artists/erika/veroeffentlichungen/a"] = gescheitert;
+    Object.assign(d["websites/allenz"], { geloescht: { __ms: Date.UTC(2026, 11, 15) }, loeschenAb: { __ms: Date.UTC(2027, 0, 14, 12) } });
+    d["artists/allenz/veroeffentlichungen/a"] = { ...gescheitert }; } });
+  await knopf(page).click();
+  const banner = page.getByRole("banner");
+  await expect(banner).toContainText("noch online, Abschalten gescheitert");
+  await expect(banner.getByRole("link", { name: /Erika B/ }).filter({ hasText: "Build gescheitert" })).toBeVisible();
+  await page.screenshot({ path: info.outputPath("menue-gescheitert.png"), clip: { x: 0, y: 0, width: 1200, height: 420 } });
+  await page.setViewportSize({ width: 390, height: 700 });
+  await expect(banner.getByRole("button", { name: "Allen Ziegenfus wiederherstellen" })).toBeInViewport({ ratio: 1 });
+  await page.setViewportSize({ width: 1200, height: 900 });
+  await banner.getByRole("button", { name: "Allen Ziegenfus noch einmal abschalten" }).click();
+  await expect(banner).not.toContainText("noch online");
+  await banner.getByRole("button", { name: "Erika B noch einmal bauen" }).click();
+  await expect(banner).not.toContainText("Build gescheitert");
 });

@@ -108,6 +108,7 @@ export async function addDoc(c, d) {
   }
   // Ein zweiter Build nach einem gescheiterten ersten gelingt.
   if (window.__bauStatus && c.pfad.endsWith("/veroeffentlichungen")) d = { ...d, status: "fertig" };
+  if (c.pfad.endsWith("/veroeffentlichungen")) setTimeout(window.__melden);
   setzen(r, d); return r;
 }
 export const startAfter = () => null; export const documentId = () => "__id";
