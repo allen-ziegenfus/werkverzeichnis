@@ -94,8 +94,21 @@ export async function addDoc(c, d) {
       daten[`artists/${d.kennung}/veroeffentlichungen/erste`] = { status: window.__bauStatus ?? "fertig", angefordert: ts() };
     }
   }
+  // Wie die Funktion websiteAendern; der Build danach hat den Status window.__bauStatus.
+  if (c.pfad === "websiteAenderungen") {
+    const w = daten[`websites/${d.kennung}`];
+    if (window.__aendernScheitert) d = { ...d, status: "fehler", meldung: window.__aendernScheitert };
+    else {
+      if (d.art === "loeschen") Object.assign(w, { geloescht: ts(), loeschenAb: fest(Date.now() + 30 * 864e5) });
+      else { delete w.geloescht; delete w.loeschenAb; }
+      daten[`artists/${d.kennung}/veroeffentlichungen/website-${++n}`] = { status: window.__bauStatus ?? "fertig", angefordert: fest(Date.now() + 1000) };
+      d = { ...d, status: "erledigt" };
+      setTimeout(window.__melden);
+    }
+  }
   // Ein zweiter Build nach einem gescheiterten ersten gelingt.
   if (window.__bauStatus && c.pfad.endsWith("/veroeffentlichungen")) d = { ...d, status: "fertig" };
+  if (c.pfad.endsWith("/veroeffentlichungen")) setTimeout(window.__melden);
   setzen(r, d); return r;
 }
 export const startAfter = () => null; export const documentId = () => "__id";

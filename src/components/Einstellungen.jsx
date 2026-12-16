@@ -10,6 +10,7 @@ import Skelett from "./Skelett.jsx";
 import { useUngespeichert } from "./ungespeichert.js";
 import Zugang from "./Zugang.jsx";
 import Speicherleiste from "./Speicherleiste.jsx";
+import WebsiteLoeschen from "./WebsiteLoeschen.jsx";
 import { felderVon, gueltigeFelder, STANDARD_FELDER } from "../werkverzeichnis/felder.js";
 
 /**
@@ -30,7 +31,10 @@ export const lesen = d => ({ ...Object.fromEntries(EINSTELLUNGEN.map(([k]) => [k
 const meldung = e => e.code === "permission-denied" ? "Von den Regeln abgelehnt." : e.message;
 
 export default function EinstellungenSeite() {
-  return <Zugang berechtigung="einstellungen.bearbeiten" kinder={({ nutzer }) => <Einstellungen ich={nutzer.email} />} />;
+  return <Zugang berechtigung="einstellungen.bearbeiten" kinder={({ nutzer, wer }) => <>
+    <Einstellungen ich={nutzer.email} />
+    {wer.superAdmin && <WebsiteLoeschen />}
+  </>} />;
 }
 
 function Einstellungen({ ich }) {

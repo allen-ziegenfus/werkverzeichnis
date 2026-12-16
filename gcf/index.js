@@ -74,4 +74,4 @@ export const bilder = onObjectFinalized({
 
 export { veroeffentlichen, buildStatus } from "./publish.js";
 export { hochladen } from "./upload.js";
-export { websiteAnlegen } from "./websites.js";
+export { websiteAendern, websiteAnlegen } from "./websites.js";

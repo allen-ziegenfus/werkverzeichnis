@@ -200,6 +200,23 @@ const faelle = [
     ];
   })(),
 
+  // Website löschen und wiederherstellen (#443): nur Super-Admins fragen an.
+  ...(() => {
+    const a = { kennung: "erika", art: "loeschen", von: SUPER, angefordert: JETZT, status: "angefordert" };
+    const neu = (name, erwartung, wer, daten) => fall(name, erwartung, wer, "create", "websiteAenderungen/x", { daten });
+    return [
+      neu("Super-Admin löscht eine Website", "ALLOW", als(SUPER), a),
+      neu("Super-Admin stellt eine Website wieder her", "ALLOW", als(SUPER), { ...a, art: "wiederherstellen" }),
+      neu("Admin löscht keine Website", "DENY", als(ADMIN), { ...a, von: ADMIN }),
+      neu("Löschen ohne Anmeldung", "DENY", undefined, a),
+      neu("Löschen im Namen anderer", "DENY", als(SUPER), { ...a, von: ADMIN }),
+      neu("Unbekannte Änderung", "DENY", als(SUPER), { ...a, art: "sofort" }),
+      neu("Löschen mit eigener Frist", "DENY", als(SUPER), { ...a, loeschenAb: JETZT }),
+      fall("Admin liest keine Änderungen", "DENY", als(ADMIN), "get", "websiteAenderungen/x", { vorhanden: a }),
+      fall("Register ändert nur die Funktion", "DENY", als(SUPER), "update", "websites/erika", { daten: { adresse: "https://e.example.org", geloescht: JETZT }, vorhanden: { adresse: "https://e.example.org" } }),
+    ];
+  })(),
+
   // Register der Websites (#443): nur Super-Admins lesen, niemand schreibt über die Regeln.
   ...(() => {
     const w = { adresse: "https://allenz.werkverzeichnis-c25.pages.dev" };

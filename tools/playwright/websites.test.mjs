@@ -55,7 +55,7 @@ test("Eintrag ohne gültige Adresse fällt weg", async ({ verwaltung }) => {
   const page = await verwaltung("/verwaltung/", { schalter: { __superAdmin: true },
     daten: d => { register(d); d["websites/kaputt"] = {}; d["websites/pfad"] = { adresse: "https://x.example.org/weg" }; } });
   await knopf(page).click();
-  await expect(page.getByRole("banner").getByRole("listitem")).toHaveCount(3);   // zwei Websites und „Neue Website…“
+  await expect(page.getByRole("banner").getByRole("listitem")).toHaveCount(4);   // zwei Websites, „Neue Website…“ und die Meldungen
 });
 
 const dialog = page => page.getByRole("dialog", { name: "Neue Website" });

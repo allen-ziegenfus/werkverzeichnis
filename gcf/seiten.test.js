@@ -1,7 +1,7 @@
 // node --test gcf/   (reine Funktionen aus seiten.js)
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { istProjektBuild, neueWebsite, substitutionenFuer } from "./seiten.js";
+import { istProjektBuild, neueWebsite, pruefeAenderung, substitutionenFuer } from "./seiten.js";
 
 const env = { KUENSTLER: "kutscher", BRANCH: "main" };
 const push = { status: "SUCCESS", substitutions: { _ARTIST: "kutscher", BRANCH_NAME: "main",
@@ -39,4 +39,16 @@ test("Neue Website: Adresse neben der Projekt-Website, Angaben geprüft (#443)",
   }
   assert.throws(() => neueWebsite(gut, "https://main.example.org", env), /beginnt nicht/);
   assert.throws(() => neueWebsite(gut, undefined, env), /beginnt nicht/);
+});
+
+test("Löschen und wiederherstellen: nur Websites als Daten, nur im passenden Zustand (#443)", () => {
+  const da = { adresse: "https://erika.example.org" }, weg = { ...da, geloescht: new Date() };
+  pruefeAenderung({ kennung: "erika", art: "loeschen" }, da, env);
+  pruefeAenderung({ kennung: "erika", art: "wiederherstellen" }, weg, env);
+  for (const [anfrage, daten, meldung] of [
+    [{ kennung: "kutscher", art: "loeschen" }, da, /Einrichtung/], [{ kennung: "erika", art: "loeschen" }, undefined, /gibt es nicht/],
+    [{ kennung: "erika", art: "loeschen" }, weg, /schon gelöscht/], [{ kennung: "erika", art: "wiederherstellen" }, da, /nicht gelöscht/],
+    [{ kennung: "erika", art: "weg" }, da, /Unbekannte/]]) assert.throws(() => pruefeAenderung(anfrage, daten, env), meldung);
+  assert.equal(substitutionenFuer("erika", weg, env)._OFFLINE, "1");
+  assert.ok(!("_OFFLINE" in substitutionenFuer("erika", da, env)));
 });

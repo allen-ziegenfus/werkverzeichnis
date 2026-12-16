@@ -13,6 +13,9 @@
  *
  * Nach einem Push baut der Trigger nur die Projekt-Website; ist sie fertig, legt
  * `buildStatus` für jede Website als Daten selbst eine Anfrage an (neueVersion, #443).
+ *
+ * Was ein Build tut, entscheidet das Register beim Start: Ist die Website dort
+ * gelöscht, nimmt er sie vom Netz (websites.js, tools/pages_offline.mjs).
  */
 import { getFirestore, FieldValue, Timestamp } from "firebase-admin/firestore";
 import { CloudBuildClient } from "@google-cloud/cloudbuild";
@@ -104,7 +107,8 @@ async function starten(kuenstlerRef, anfragen) {
     const stapel = db().batch();
     for (const a of anfragen) {
       stapel.update(a, { status: "läuft", buildId: build.id, logUrl: build.logUrl,
-        gestartet: FieldValue.serverTimestamp() });
+        gestartet: FieldValue.serverTimestamp(),
+        ...(seite.substitutionen?._OFFLINE && { hinweis: "Website ist gelöscht und wird vom Netz genommen" }) });
     }
     stapel.update(sperre, { buildId: build.id });
     await stapel.commit();
@@ -180,7 +184,11 @@ async function geaendertSeit(tx, kuenstlerRef, t) {
  */
 async function neueVersion(commit) {
   try {
-    const websites = (await db().collection("websites").get()).docs.filter(d => !Object.hasOwn(SEITEN, d.id));
+    const alle = (await db().collection("websites").get()).docs;
+    // Websites aus Terraform kennzeichnen: Die Verwaltung bietet dort kein Löschen an (WebsiteLoeschen.jsx).
+    for (const e of await Promise.allSettled(alle.filter(d => Object.hasOwn(SEITEN, d.id) && d.get("projekt") !== true)
+      .map(d => d.ref.update({ projekt: true })))) if (e.status === "rejected") logger.error(e.reason);
+    const websites = alle.filter(d => !Object.hasOwn(SEITEN, d.id) && !d.get("geloescht"));
     const ergebnisse = await Promise.allSettled(websites.map(async ({ id }) => {
       const kuenstlerRef = db().collection("artists").doc(id);
       if (!(await kuenstlerRef.get()).exists) {
@@ -200,6 +208,30 @@ async function neueVersion(commit) {
   }
 }
 
+/**
+ * Passt der fertige Build einer Website als Daten nicht zum Register (gelöscht, aber
+ * gebaut, oder umgekehrt), noch einen anfragen: Ein Build, der lange in der
+ * Warteschlange hing oder in der Konsole wiederholt wurde, kann nach einem neueren
+ * enden. Wartet schon eine Anfrage, erledigt die es. Nie zweimal hintereinander,
+ * damit kein Kreislauf entsteht. Wirft nicht: Die Sperre muss danach noch frei werden.
+ */
+async function abgleichen(build, anfragen) {
+  try {
+    const { _ARTIST: kennung, _OFFLINE: offline } = build.substitutions ?? {};
+    if (build.status !== "SUCCESS" || !kennung || Object.hasOwn(SEITEN, kennung)) return;
+    if (anfragen.some(d => d.id.startsWith("abgleich-"))) return;
+    const eintrag = await db().collection("websites").doc(kennung).get();
+    if (!eintrag.exists || !!eintrag.get("geloescht") === !!offline) return;
+    const sammlung = db().collection("artists").doc(kennung).collection("veroeffentlichungen");
+    if (!(await sammlung.where("status", "in", ["angefordert", "wartet"]).limit(1).get()).empty) return;
+    logger.warn(`${kennung}: Build ${build.id} passt nicht zum Register, noch einmal`);
+    await sammlung.doc(`abgleich-${build.id}`).create({ von: "automatisch", notiz: "Stand angeglichen", neueVersion: true,
+      angefordert: FieldValue.serverTimestamp(), status: "angefordert" });
+  } catch (e) {
+    if (e.code !== 6) logger.error(e);   // 6: ALREADY_EXISTS, dieselbe Nachricht noch einmal
+  }
+}
+
 export const buildStatus = onMessagePublished({
   topic: "cloud-builds",
   region: REGION,
@@ -210,6 +242,7 @@ export const buildStatus = onMessagePublished({
   if (!status) return;                       // wartet noch oder läuft
   const anfragen = await db().collectionGroup("veroeffentlichungen").where("buildId", "==", build.id).get();
   if (istProjektBuild(build, process.env)) await neueVersion(build.substitutions.COMMIT_SHA);
+  await abgleichen(build, anfragen.docs);
   if (anfragen.empty) return;                // ein Build nach Push, keine Veröffentlichung
   const gelesen = lesezeit(build);
   const stapel = db().batch();
