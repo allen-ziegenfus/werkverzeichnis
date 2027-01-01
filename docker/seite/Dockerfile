@@ -6,7 +6,7 @@
 # Repo-Wurzelverzeichnis:
 #   docker build -f docker/seite/Dockerfile .
 # Volle Version, damit Dependabot auch Patches bringt (und damit einen neuen Bau).
-FROM node:24.22.3-slim
+FROM node:24.24.0-slim
 
 WORKDIR /opt/deps
 COPY package.json yarn.lock ./
